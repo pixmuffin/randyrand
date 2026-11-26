@@ -1,0 +1,11 @@
+{
+  "name": "@randyrand/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "randyrand": "./src/index.ts"
+  },
+  "dependencies": {
+    "@randyrand/core": "workspace:*"
+  }
+}
