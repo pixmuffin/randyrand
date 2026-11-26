@@ -1,0 +1,207 @@
+import {
+  ValidationError,
+  flipCoin,
+  randomBool,
+  randomListItem,
+  randomNumber,
+  rollDice,
+} from "@randyrand/core";
+import { createBrowserRng, isBrowserRngAvailable } from "./browser-rng";
+
+type Mode = "number" | "list" | "bool" | "coin" | "dice";
+
+const DICE_PRESETS = [4, 6, 8, 10, 12, 20] as const;
+
+const fatalEl = document.querySelector<HTMLElement>("#fatal")!;
+const controlsEl = document.querySelector<HTMLElement>("#controls")!;
+const errorEl = document.querySelector<HTMLElement>("#error")!;
+const resultEl = document.querySelector<HTMLElement>("#result")!;
+const visualEl = document.querySelector<HTMLElement>("#visual")!;
+const generateBtn = document.querySelector<HTMLButtonElement>("#generate")!;
+const modeButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>(".mode"),
+);
+
+let mode: Mode = "number";
+let lastGoodResult: string | null = null;
+let rng: ReturnType<typeof createBrowserRng> | null = null;
+
+if (!isBrowserRngAvailable()) {
+  fatalEl.textContent =
+    "Web Crypto is unavailable. randyrand will not use insecure Math.random().";
+  fatalEl.classList.remove("hidden");
+  generateBtn.disabled = true;
+} else {
+  rng = createBrowserRng();
+}
+
+function showError(message: string | null): void {
+  if (!message) {
+    errorEl.classList.add("hidden");
+    errorEl.textContent = "";
+    return;
+  }
+  errorEl.textContent = message;
+  errorEl.classList.remove("hidden");
+}
+
+function setResult(text: string): void {
+  lastGoodResult = text;
+  resultEl.textContent = text;
+}
+
+function renderControls(): void {
+  showError(null);
+  if (mode === "number") {
+    controlsEl.innerHTML = `
+      <div class="row">
+        <div class="field">
+          <label for="min">Min</label>
+          <input id="min" type="number" value="1" />
+        </div>
+        <div class="field">
+          <label for="max">Max</label>
+          <input id="max" type="number" value="100" />
+        </div>
+      </div>`;
+    return;
+  }
+  if (mode === "list") {
+    controlsEl.innerHTML = `
+      <div class="field">
+        <label for="list">Items (one per line)</label>
+        <textarea id="list" placeholder="pizza&#10;tacos&#10;ramen"></textarea>
+      </div>`;
+    return;
+  }
+  if (mode === "bool" || mode === "coin") {
+    controlsEl.innerHTML = `<p class="field"><span>No options — just hit Generate.</span></p>`;
+    return;
+  }
+  controlsEl.innerHTML = `
+    <div class="row">
+      <div class="field">
+        <label for="count">Dice count</label>
+        <input id="count" type="number" min="1" max="100" value="1" />
+      </div>
+      <div class="field">
+        <label for="sides">Sides</label>
+        <input id="sides" type="number" min="2" value="6" />
+      </div>
+    </div>
+    <div class="field">
+      <span>Presets</span>
+      <div class="presets" id="presets"></div>
+    </div>`;
+  const presets = controlsEl.querySelector("#presets")!;
+  for (const s of DICE_PRESETS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip";
+    btn.textContent = `d${s}`;
+    btn.addEventListener("click", () => {
+      const sides = document.querySelector<HTMLInputElement>("#sides");
+      if (sides) sides.value = String(s);
+    });
+    presets.appendChild(btn);
+  }
+}
+
+function parseList(raw: string): string[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function animateCoin(face: "heads" | "tails"): void {
+  visualEl.innerHTML = `<div class="coin is-flip">${face === "heads" ? "H" : "T"}</div>`;
+}
+
+function animateDice(faces: number[]): void {
+  visualEl.innerHTML = `<div class="dice-row">${faces
+    .map((f) => `<div class="die is-roll">${f}</div>`)
+    .join("")}</div>`;
+}
+
+function animateBool(value: boolean): void {
+  visualEl.innerHTML = `<div class="bool-pill is-pop">${value ? "TRUE" : "FALSE"}</div>`;
+}
+
+function generate(): void {
+  if (!rng) return;
+  showError(null);
+
+  try {
+    if (mode === "number") {
+      const min = Number(document.querySelector<HTMLInputElement>("#min")?.value);
+      const max = Number(document.querySelector<HTMLInputElement>("#max")?.value);
+      const value = randomNumber(rng, min, max);
+      visualEl.innerHTML = "";
+      setResult(String(value));
+      return;
+    }
+    if (mode === "list") {
+      const items = parseList(
+        document.querySelector<HTMLTextAreaElement>("#list")?.value ?? "",
+      );
+      const value = randomListItem(rng, items);
+      visualEl.innerHTML = "";
+      setResult(value);
+      return;
+    }
+    if (mode === "bool") {
+      const value = randomBool(rng);
+      animateBool(value);
+      setResult(String(value));
+      return;
+    }
+    if (mode === "coin") {
+      const value = flipCoin(rng);
+      animateCoin(value);
+      setResult(value);
+      return;
+    }
+    const count = Number(
+      document.querySelector<HTMLInputElement>("#count")?.value,
+    );
+    const sides = Number(
+      document.querySelector<HTMLInputElement>("#sides")?.value,
+    );
+    const value = rollDice(rng, count, sides);
+    animateDice(value.faces);
+    setResult(
+      value.faces.length === 1
+        ? String(value.faces[0])
+        : `${value.faces.join(" + ")} = ${value.sum}`,
+    );
+  } catch (err) {
+    const message =
+      err instanceof ValidationError || err instanceof Error
+        ? err.message
+        : String(err);
+    showError(message);
+    if (lastGoodResult !== null) {
+      resultEl.textContent = lastGoodResult;
+    }
+  }
+}
+
+function setMode(next: Mode): void {
+  mode = next;
+  for (const btn of modeButtons) {
+    const active = btn.dataset.mode === next;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  }
+  renderControls();
+}
+
+for (const btn of modeButtons) {
+  btn.addEventListener("click", () => {
+    setMode((btn.dataset.mode as Mode) ?? "number");
+  });
+}
+
+generateBtn.addEventListener("click", generate);
+renderControls();

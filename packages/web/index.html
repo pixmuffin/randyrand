@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="randyrand — true random on your device: numbers, lists, coins, dice."
+    />
+    <title>randyrand</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="fatal" class="fatal hidden" role="alert"></div>
+    <main class="shell">
+      <header class="hero">
+        <p class="eyebrow">on-device entropy</p>
+        <h1 class="brand">randyrand</h1>
+        <p class="tagline">
+          True random picks from your computer or phone — not our servers.
+        </p>
+      </header>
+
+      <nav class="modes" aria-label="Generator modes" role="tablist">
+        <button type="button" class="mode is-active" data-mode="number" role="tab" aria-selected="true">Number</button>
+        <button type="button" class="mode" data-mode="list" role="tab" aria-selected="false">List</button>
+        <button type="button" class="mode" data-mode="bool" role="tab" aria-selected="false">True / False</button>
+        <button type="button" class="mode" data-mode="coin" role="tab" aria-selected="false">Coin</button>
+        <button type="button" class="mode" data-mode="dice" role="tab" aria-selected="false">Dice</button>
+      </nav>
+
+      <section class="panel" aria-live="polite">
+        <div id="controls" class="controls"></div>
+        <p id="error" class="error hidden" role="alert"></p>
+        <div class="stage">
+          <div id="visual" class="visual" aria-hidden="true"></div>
+          <p id="result" class="result">Ready when you are</p>
+        </div>
+        <button type="button" id="generate" class="cta">Generate</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
