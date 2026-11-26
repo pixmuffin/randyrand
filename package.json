@@ -1,0 +1,14 @@
+{
+  "name": "randyrand",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "bun test",
+    "build:web": "bun run --filter @randyrand/web build",
+    "cli": "bun run packages/cli/src/index.ts"
+  },
+  "devDependencies": {
+    "bun-types": "latest",
+    "typescript": "^5.9.0"
+  }
+}
