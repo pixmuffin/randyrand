@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": ["packages/*"],
   "scripts": {
+    "start": "bun run --filter @randyrand/web dev",
     "test": "bun test",
     "build:web": "bun run --filter @randyrand/web build",
     "cli": "bun run packages/cli/src/index.ts"

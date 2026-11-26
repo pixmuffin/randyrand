@@ -14,11 +14,13 @@ True random picks **on your device** — web + CLI, shared core.
 | `@randyrand/cli` | Flags + interactive CLI |
 | `@randyrand/web` | Playful Vite SPA |
 
-## Setup
+## Start (one line)
 
 ```bash
-bun install
+bun install && bun start
 ```
+
+Then open the URL Vite prints (usually http://localhost:5173).
 
 ## Test
 
@@ -37,10 +39,9 @@ bun run cli dice -n 2 -s 20
 bun run cli          # interactive
 ```
 
-## Web (local)
+## Web build
 
 ```bash
-bun run --filter @randyrand/web dev
 bun run build:web
 ```
 
