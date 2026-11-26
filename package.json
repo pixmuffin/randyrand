@@ -6,10 +6,12 @@
     "start": "bun run --filter @randyrand/web dev",
     "test": "bun test",
     "build:web": "bun run --filter @randyrand/web build",
+    "deploy": "bun run build:web && wrangler pages deploy packages/web/dist --project-name=randyrand --commit-dirty=true",
     "cli": "bun run packages/cli/src/index.ts"
   },
   "devDependencies": {
     "bun-types": "latest",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "wrangler": "^4.168.0"
   }
 }

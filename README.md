@@ -45,10 +45,14 @@ bun run cli          # interactive
 bun run build:web
 ```
 
-## Cloudflare Pages
+## Deploy to Cloudflare Pages
 
-- **Build command:** `bun install && bun run build:web`
-- **Output directory:** `packages/web/dist`
-- Framework preset: none / static
+Live: [https://randyrand.pages.dev](https://randyrand.pages.dev)
+
+```bash
+bun run deploy
+```
+
+(First time only, if needed: `bunx wrangler login`)
 
 No Workers required — randomness stays in the browser.
