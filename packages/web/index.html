@@ -8,6 +8,20 @@
       content="randyrand — true random on your device: numbers, lists, coins, dice."
     />
     <title>randyrand</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("randyrand.theme");
+          var system = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+          var theme = stored === "light" || stored === "dark" ? stored : system;
+          document.documentElement.dataset.theme = theme;
+        } catch (_) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,7 +34,17 @@
     <div id="fatal" class="fatal hidden" role="alert"></div>
     <main class="shell">
       <header class="hero">
-        <p class="eyebrow">on-device entropy</p>
+        <div class="hero-top">
+          <p class="eyebrow">on-device entropy</p>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="theme-toggle"
+            aria-label="Toggle dark mode"
+          >
+            Theme
+          </button>
+        </div>
         <h1 class="brand">randyrand</h1>
         <p class="tagline">
           True random picks from your computer or phone — not our servers.
@@ -43,6 +67,18 @@
           <p id="result" class="result">Ready when you are</p>
         </div>
         <button type="button" id="generate" class="cta">Generate</button>
+      </section>
+
+      <section class="history-panel" aria-label="Recent results">
+        <div class="history-head">
+          <h2>Recent</h2>
+          <button type="button" id="clear-history" class="text-btn">
+            Clear history
+          </button>
+        </div>
+        <p class="history-note">Stored only on this device (last 20).</p>
+        <ul id="history-list" class="history-list"></ul>
+        <p id="history-empty" class="history-empty">No results yet.</p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

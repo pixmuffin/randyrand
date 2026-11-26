@@ -7,8 +7,21 @@ import {
   rollDice,
 } from "@randyrand/core";
 import { createBrowserRng, isBrowserRngAvailable } from "./browser-rng";
+import {
+  appendHistory,
+  clearHistory,
+  loadHistory,
+  type HistoryMode,
+} from "./history";
+import {
+  applyTheme,
+  resolveTheme,
+  systemTheme,
+  toggleTheme,
+  type Theme,
+} from "./theme";
 
-type Mode = "number" | "list" | "bool" | "coin" | "dice";
+type Mode = HistoryMode;
 
 const DICE_PRESETS = [4, 6, 8, 10, 12, 20] as const;
 
@@ -18,6 +31,11 @@ const errorEl = document.querySelector<HTMLElement>("#error")!;
 const resultEl = document.querySelector<HTMLElement>("#result")!;
 const visualEl = document.querySelector<HTMLElement>("#visual")!;
 const generateBtn = document.querySelector<HTMLButtonElement>("#generate")!;
+const themeToggle = document.querySelector<HTMLButtonElement>("#theme-toggle")!;
+const historyList = document.querySelector<HTMLUListElement>("#history-list")!;
+const historyEmpty = document.querySelector<HTMLElement>("#history-empty")!;
+const clearHistoryBtn =
+  document.querySelector<HTMLButtonElement>("#clear-history")!;
 const modeButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>(".mode"),
 );
@@ -25,6 +43,7 @@ const modeButtons = Array.from(
 let mode: Mode = "number";
 let lastGoodResult: string | null = null;
 let rng: ReturnType<typeof createBrowserRng> | null = null;
+let currentTheme: Theme = resolveTheme(localStorage, systemTheme());
 
 if (!isBrowserRngAvailable()) {
   fatalEl.textContent =
@@ -33,6 +52,17 @@ if (!isBrowserRngAvailable()) {
   generateBtn.disabled = true;
 } else {
   rng = createBrowserRng();
+}
+
+applyTheme(currentTheme);
+updateThemeToggleLabel();
+
+function updateThemeToggleLabel(): void {
+  themeToggle.textContent = currentTheme === "dark" ? "Light" : "Dark";
+  themeToggle.setAttribute(
+    "aria-label",
+    currentTheme === "dark" ? "Switch to light mode" : "Switch to dark mode",
+  );
 }
 
 function showError(message: string | null): void {
@@ -45,9 +75,57 @@ function showError(message: string | null): void {
   errorEl.classList.remove("hidden");
 }
 
-function setResult(text: string): void {
+function recordSuccess(text: string): void {
   lastGoodResult = text;
   resultEl.textContent = text;
+  appendHistory(localStorage, {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    mode,
+    result: text,
+  });
+  renderHistory();
+}
+
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function renderHistory(): void {
+  const entries = loadHistory(localStorage);
+  historyList.innerHTML = "";
+  if (entries.length === 0) {
+    historyEmpty.classList.remove("hidden");
+    return;
+  }
+  historyEmpty.classList.add("hidden");
+  for (const entry of entries) {
+    const li = document.createElement("li");
+    li.className = "history-item";
+    li.innerHTML = `
+      <div class="history-main">
+        <span class="history-mode">${entry.mode}</span>
+        <span class="history-result">${escapeHtml(entry.result)}</span>
+      </div>
+      <time class="history-time" datetime="${entry.at}">${formatWhen(entry.at)}</time>
+    `;
+    historyList.appendChild(li);
+  }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function renderControls(): void {
@@ -57,11 +135,11 @@ function renderControls(): void {
       <div class="row">
         <div class="field">
           <label for="min">Min</label>
-          <input id="min" type="number" value="1" />
+          <input id="min" type="number" value="1" inputmode="numeric" />
         </div>
         <div class="field">
           <label for="max">Max</label>
-          <input id="max" type="number" value="100" />
+          <input id="max" type="number" value="100" inputmode="numeric" />
         </div>
       </div>`;
     return;
@@ -82,11 +160,11 @@ function renderControls(): void {
     <div class="row">
       <div class="field">
         <label for="count">Dice count</label>
-        <input id="count" type="number" min="1" max="100" value="1" />
+        <input id="count" type="number" min="1" max="100" value="1" inputmode="numeric" />
       </div>
       <div class="field">
         <label for="sides">Sides</label>
-        <input id="sides" type="number" min="2" value="6" />
+        <input id="sides" type="number" min="2" value="6" inputmode="numeric" />
       </div>
     </div>
     <div class="field">
@@ -138,7 +216,7 @@ function generate(): void {
       const max = Number(document.querySelector<HTMLInputElement>("#max")?.value);
       const value = randomNumber(rng, min, max);
       visualEl.innerHTML = "";
-      setResult(String(value));
+      recordSuccess(String(value));
       return;
     }
     if (mode === "list") {
@@ -147,19 +225,19 @@ function generate(): void {
       );
       const value = randomListItem(rng, items);
       visualEl.innerHTML = "";
-      setResult(value);
+      recordSuccess(value);
       return;
     }
     if (mode === "bool") {
       const value = randomBool(rng);
       animateBool(value);
-      setResult(String(value));
+      recordSuccess(String(value));
       return;
     }
     if (mode === "coin") {
       const value = flipCoin(rng);
       animateCoin(value);
-      setResult(value);
+      recordSuccess(value);
       return;
     }
     const count = Number(
@@ -170,7 +248,7 @@ function generate(): void {
     );
     const value = rollDice(rng, count, sides);
     animateDice(value.faces);
-    setResult(
+    recordSuccess(
       value.faces.length === 1
         ? String(value.faces[0])
         : `${value.faces.join(" + ")} = ${value.sum}`,
@@ -203,5 +281,17 @@ for (const btn of modeButtons) {
   });
 }
 
+themeToggle.addEventListener("click", () => {
+  currentTheme = toggleTheme(localStorage, currentTheme);
+  applyTheme(currentTheme);
+  updateThemeToggleLabel();
+});
+
+clearHistoryBtn.addEventListener("click", () => {
+  clearHistory(localStorage);
+  renderHistory();
+});
+
 generateBtn.addEventListener("click", generate);
 renderControls();
+renderHistory();
