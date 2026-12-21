@@ -5,4 +5,4 @@ pages_build_output_dir = "packages/web/dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "randyrand-receipts"
-database_id = "local-randyrand-receipts"
+database_id = "810f6ec8-297c-4ea2-a9ac-96775b1b5c03"
