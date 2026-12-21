@@ -12,6 +12,17 @@ export function randomListItem(rng: Rng, items: string[]): string {
   return items[randomInt(rng, 0, items.length - 1)]!;
 }
 
+export function drawRaffleTicket(
+  rng: Rng,
+  tickets: string[],
+): { item: string; index: number } {
+  if (tickets.length === 0) {
+    throw new ValidationError("raffle must not be empty");
+  }
+  const index = randomInt(rng, 0, tickets.length - 1);
+  return { item: tickets[index]!, index };
+}
+
 export function randomBool(rng: Rng): boolean {
   return randomInt(rng, 0, 1) === 1;
 }

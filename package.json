@@ -6,7 +6,7 @@
     "start": "bun run --filter @randyrand/web dev",
     "test": "bun test",
     "build:web": "bun run --filter @randyrand/web build",
-    "deploy": "bun run build:web && wrangler pages deploy packages/web/dist --project-name=randyrand --commit-dirty=true",
+    "deploy": "bun scripts/check-deploy.ts && bun run build:web && wrangler pages deploy packages/web/dist --project-name=randyrand --commit-dirty=true",
     "cli": "bun run packages/cli/src/index.ts"
   },
   "devDependencies": {

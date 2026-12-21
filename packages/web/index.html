@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="randyrand — true random on your device: numbers, lists, coins, dice."
+      content="Get a random result. You can check it for 90 days."
     />
     <title>randyrand</title>
     <script>
@@ -31,11 +31,12 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
+    <a class="skip" href="#panel">Skip to the draw</a>
     <div id="fatal" class="fatal hidden" role="alert"></div>
     <main class="shell">
       <header class="hero">
         <div class="hero-top">
-          <p class="eyebrow">on-device entropy</p>
+          <p class="eyebrow">Results you can check</p>
           <button
             type="button"
             id="theme-toggle"
@@ -47,8 +48,18 @@
         </div>
         <h1 class="brand">randyrand</h1>
         <p class="tagline">
-          True random picks from your computer or phone — not our servers.
+          Get a random result. You can check it for 90 days.
         </p>
+        <details class="trust">
+          <summary>Why you can trust these results</summary>
+          <ul>
+            <li>Each result is picked at random.</li>
+            <li>A saved result comes with a check code.</li>
+            <li>Anyone with that code can check the result for 90 days.</li>
+            <li>If a result cannot be saved, it is marked unsigned. You cannot check that result later.</li>
+            <li>Recent results stay on this device.</li>
+          </ul>
+        </details>
       </header>
 
       <nav class="modes" aria-label="Generator modes" role="tablist">
@@ -57,26 +68,70 @@
         <button type="button" class="mode" data-mode="bool" role="tab" aria-selected="false">True / False</button>
         <button type="button" class="mode" data-mode="coin" role="tab" aria-selected="false">Coin</button>
         <button type="button" class="mode" data-mode="dice" role="tab" aria-selected="false">Dice</button>
+        <button type="button" class="mode" data-mode="raffle" role="tab" aria-selected="false">Raffle</button>
       </nav>
 
-      <section class="panel" aria-live="polite">
+      <section class="panel" id="panel">
         <div id="controls" class="controls"></div>
         <p id="error" class="error hidden" role="alert"></p>
         <div class="stage">
           <div id="visual" class="visual" aria-hidden="true"></div>
-          <p id="result" class="result">Ready when you are</p>
+          <p id="result" class="result" aria-live="polite">Choose a mode, then get a result</p>
         </div>
-        <button type="button" id="generate" class="cta">Generate</button>
+        <div id="raffle-winners" class="raffle-winners hidden">
+          <h2>Winners in this raffle</h2>
+          <ol id="raffle-winners-list"></ol>
+        </div>
+        <div id="check-code-group" class="check-code-group hidden">
+          <p class="check-code-label">Check code</p>
+          <p id="receipt" class="receipt" aria-label="Check code"></p>
+          <p class="field-note">Use this code to check the result. Anyone with the code can view it for 90 days.</p>
+          <div class="receipt-actions">
+            <button type="button" id="copy-hash" class="text-btn">Copy check code</button>
+            <button type="button" id="verify-open" class="text-btn">Check this result</button>
+          </div>
+        </div>
+        <p id="unsigned" class="unsigned hidden" role="status"></p>
+        <p id="copy-toast" class="copy-toast hidden" role="status">Check code copied</p>
+        <p id="draw-status" class="draw-status hidden" role="status"></p>
+        <button type="button" id="generate" class="cta">Get a result</button>
+      </section>
+
+      <section
+        id="verify-panel"
+        class="verify-panel history-panel"
+        aria-labelledby="verify-heading"
+      >
+        <h2 id="verify-heading">Check a result</h2>
+        <div class="field">
+          <label for="verify-hash">Check code</label>
+          <input
+            id="verify-hash"
+            type="text"
+            inputmode="latin"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste the check code"
+          />
+        </div>
+        <button type="button" id="verify-run" class="text-btn verify-run">
+          Check this result
+        </button>
+        <div id="verify-out" class="verify-out" role="status"></div>
+        <details id="verify-technical-wrap" class="verify-technical hidden">
+          <summary>Technical details</summary>
+          <pre id="verify-technical"></pre>
+        </details>
       </section>
 
       <section class="history-panel" aria-label="Recent results">
         <div class="history-head">
-          <h2>Recent</h2>
+          <h2>Recent results</h2>
           <button type="button" id="clear-history" class="text-btn">
-            Clear history
+            Clear recent results
           </button>
         </div>
-        <p class="history-note">Stored only on this device (last 20).</p>
+        <p class="history-note">These results stay on this device. The last 20 are kept.</p>
         <ul id="history-list" class="history-list"></ul>
         <p id="history-empty" class="history-empty">No results yet.</p>
       </section>

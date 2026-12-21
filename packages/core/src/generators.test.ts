@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { ValidationError } from "./errors";
 import {
+  drawRaffleTicket,
   flipCoin,
   randomBool,
   randomListItem,
@@ -51,4 +52,27 @@ test("rollDice returns faces and sum", () => {
   const r = rollDice(seqRng(new Array(64).fill(0)), 2, 6);
   expect(r.faces).toEqual([1, 1]);
   expect(r.sum).toBe(2);
+});
+
+test("drawRaffleTicket rejects empty", () => {
+  expect(() => drawRaffleTicket(seqRng([]), [])).toThrow(ValidationError);
+});
+
+test("drawRaffleTicket picks by index and does not mutate", () => {
+  const tickets = ["a", "b", "a"];
+  const copy = [...tickets];
+  const picked = drawRaffleTicket(seqRng([0, 0, 0, 0, 0, 0, 0, 0]), tickets);
+  expect(picked).toEqual({ item: "a", index: 0 });
+  expect(tickets).toEqual(copy);
+});
+
+test("drawRaffleTicket can pick a later duplicate ticket", () => {
+  const tickets = ["a", "b", "a"];
+  const picked = drawRaffleTicket(
+    seqRng([2, 0, 0, 0, 0, 0, 0, 0]),
+    tickets,
+  );
+  expect(picked.index).toBeGreaterThanOrEqual(0);
+  expect(picked.index).toBeLessThan(3);
+  expect(picked.item).toBe(tickets[picked.index]);
 });

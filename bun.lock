@@ -29,9 +29,17 @@
       "version": "0.1.0",
       "dependencies": {
         "@randyrand/core": "workspace:*",
+        "@randyrand/worker": "workspace:*",
       },
       "devDependencies": {
         "vite": "^6.4.0",
+      },
+    },
+    "packages/worker": {
+      "name": "@randyrand/worker",
+      "version": "0.2.0",
+      "dependencies": {
+        "@randyrand/core": "workspace:*",
       },
     },
   },
@@ -179,6 +187,8 @@
     "@randyrand/core": ["@randyrand/core@workspace:packages/core"],
 
     "@randyrand/web": ["@randyrand/web@workspace:packages/web"],
+
+    "@randyrand/worker": ["@randyrand/worker@workspace:packages/worker"],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.68.8", "", { "os": "android", "cpu": "arm" }, "sha512-7l9FdeCGjhmMTVePgndK4t9u5tLR+VuTTMoyc0PscqZDdYjS07ZsQ0vQYsWsODu/ZZYPG7WVJwbUZ77n1hVT+w=="],
 

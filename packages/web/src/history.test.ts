@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   appendHistory,
   clearHistory,
+  groupHistory,
   loadHistory,
   type HistoryEntry,
   type HistoryStorage,
@@ -64,4 +65,130 @@ test("clearHistory empties storage", () => {
 test("loadHistory ignores corrupt JSON", () => {
   const storage = memoryStorage({ "randyrand.history": "{not-json" });
   expect(loadHistory(storage)).toEqual([]);
+});
+
+test("appendHistory stores raffle mode and receiptHash", () => {
+  const storage = memoryStorage();
+  appendHistory(storage, {
+    id: "1",
+    at: "2026-12-21T00:00:00.000Z",
+    mode: "raffle",
+    result: "ann",
+    receiptHash: "a".repeat(64),
+  });
+  expect(loadHistory(storage)[0]?.receiptHash).toBe("a".repeat(64));
+  expect(loadHistory(storage)[0]?.mode).toBe("raffle");
+});
+
+test("appendHistory stores raffleSessionId", () => {
+  const storage = memoryStorage();
+  appendHistory(storage, {
+    id: "1",
+    at: "2026-12-21T00:00:00.000Z",
+    mode: "raffle",
+    result: "ann",
+    receiptHash: "a".repeat(64),
+    raffleSessionId: "session-1",
+  });
+  expect(loadHistory(storage)[0]?.raffleSessionId).toBe("session-1");
+});
+
+test("groupHistory keeps raffle draws from one session together", () => {
+  const groups = groupHistory([
+    {
+      id: "3",
+      at: "2026-12-21T00:02:00.000Z",
+      mode: "coin",
+      result: "heads",
+    },
+    {
+      id: "2",
+      at: "2026-12-21T00:01:00.000Z",
+      mode: "raffle",
+      result: "bob",
+      raffleSessionId: "s1",
+    },
+    {
+      id: "1",
+      at: "2026-12-21T00:00:00.000Z",
+      mode: "raffle",
+      result: "ann",
+      raffleSessionId: "s1",
+    },
+  ]);
+  expect(groups).toEqual([
+    {
+      kind: "single",
+      entry: {
+        id: "3",
+        at: "2026-12-21T00:02:00.000Z",
+        mode: "coin",
+        result: "heads",
+      },
+    },
+    {
+      kind: "raffle",
+      sessionId: "s1",
+      entries: [
+        {
+          id: "2",
+          at: "2026-12-21T00:01:00.000Z",
+          mode: "raffle",
+          result: "bob",
+          raffleSessionId: "s1",
+        },
+        {
+          id: "1",
+          at: "2026-12-21T00:00:00.000Z",
+          mode: "raffle",
+          result: "ann",
+          raffleSessionId: "s1",
+        },
+      ],
+    },
+  ]);
+});
+
+test("groupHistory starts a new group when the session id changes", () => {
+  const groups = groupHistory([
+    {
+      id: "2",
+      at: "2026-12-21T00:01:00.000Z",
+      mode: "raffle",
+      result: "cam",
+      raffleSessionId: "s2",
+    },
+    {
+      id: "1",
+      at: "2026-12-21T00:00:00.000Z",
+      mode: "raffle",
+      result: "ann",
+      raffleSessionId: "s1",
+    },
+  ]);
+  expect(groups.map((g) => g.kind)).toEqual(["raffle", "raffle"]);
+  expect(groups[0]).toMatchObject({ sessionId: "s2" });
+  expect(groups[1]).toMatchObject({ sessionId: "s1" });
+});
+
+test("groupHistory leaves raffle rows without a session id as singles", () => {
+  const groups = groupHistory([
+    {
+      id: "1",
+      at: "2026-12-21T00:00:00.000Z",
+      mode: "raffle",
+      result: "ann",
+    },
+  ]);
+  expect(groups).toEqual([
+    {
+      kind: "single",
+      entry: {
+        id: "1",
+        at: "2026-12-21T00:00:00.000Z",
+        mode: "raffle",
+        result: "ann",
+      },
+    },
+  ]);
 });
