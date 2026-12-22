@@ -9,6 +9,7 @@ export type ThemeTokens = {
   border: string;
   flare: string;
   chip: string;
+  citrus?: string;
 };
 
 export const LIGHT: ThemeTokens = {
@@ -35,6 +36,20 @@ export const DARK: ThemeTokens = {
   border: "#7ea196",
   flare: "#ff7d5e",
   chip: "#1a3a32",
+};
+
+export const FESTIVE: ThemeTokens & { citrus: string } = {
+  ink: "#f7efe6",
+  paper: "#1a1210",
+  surface: "#2a1c18",
+  muted: "#e4d3c4",
+  error: "#ffb4a4",
+  focus: "#e8c36a",
+  field: "#c4a574",
+  border: "#c4a574",
+  flare: "#ff7d5e",
+  chip: "#3a2420",
+  citrus: "#e8c36a",
 };
 
 function channel(hex: string, start: number): number {

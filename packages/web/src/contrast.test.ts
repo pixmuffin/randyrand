@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contrastRatio, DARK, LIGHT } from "./contrast";
+import { contrastRatio, DARK, FESTIVE, LIGHT } from "./contrast";
 
 test("light body text meets 4.5:1", () => {
   expect(contrastRatio(LIGHT.ink, LIGHT.paper)).toBeGreaterThanOrEqual(4.5);
@@ -46,4 +46,21 @@ test("neutrals are near-black or near-white", () => {
   expect(LIGHT.chip).not.toBe("#ffffff");
   expect(DARK.ink).not.toBe("#ffffff");
   expect(DARK.paper).not.toBe("#000000");
+});
+
+test("festive body text meets 4.5:1", () => {
+  expect(contrastRatio(FESTIVE.ink, FESTIVE.paper)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(FESTIVE.ink, FESTIVE.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(FESTIVE.muted, FESTIVE.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(FESTIVE.error, FESTIVE.surface)).toBeGreaterThanOrEqual(4.5);
+});
+
+test("festive field borders, container borders, focus, and action meet contrast floors", () => {
+  expect(contrastRatio(FESTIVE.field, FESTIVE.surface)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(FESTIVE.field, FESTIVE.paper)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(FESTIVE.border, FESTIVE.surface)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(FESTIVE.border, FESTIVE.paper)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio(FESTIVE.focus, FESTIVE.surface)).toBeGreaterThanOrEqual(3);
+  expect(contrastRatio("#1a1210", "#e8c36a")).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio("#1a1210", FESTIVE.citrus)).toBeGreaterThanOrEqual(4.5);
 });

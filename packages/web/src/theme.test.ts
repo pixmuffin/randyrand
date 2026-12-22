@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import {
   getStoredTheme,
+  nextTheme,
   resolveTheme,
   setStoredTheme,
+  toggleTheme,
   type ThemeStorage,
 } from "./theme";
 
@@ -37,4 +39,30 @@ test("setStoredTheme and getStoredTheme round-trip", () => {
   expect(getStoredTheme(storage)).toBe("light");
   setStoredTheme(storage, "dark");
   expect(getStoredTheme(storage)).toBe("dark");
+});
+
+test("stored festive theme is kept", () => {
+  const storage = memoryStorage({ "randyrand.theme": "festive" });
+  expect(getStoredTheme(storage)).toBe("festive");
+  expect(resolveTheme(storage, "light")).toBe("festive");
+});
+
+test("unknown stored theme is ignored", () => {
+  expect(getStoredTheme(memoryStorage({ "randyrand.theme": "neon" }))).toBeNull();
+});
+
+test("theme cycle is light, dark, festive, light", () => {
+  expect(nextTheme("light")).toBe("dark");
+  expect(nextTheme("dark")).toBe("festive");
+  expect(nextTheme("festive")).toBe("light");
+});
+
+test("toggleTheme saves and returns the next theme", () => {
+  const storage = memoryStorage();
+  expect(toggleTheme(storage, "light")).toBe("dark");
+  expect(getStoredTheme(storage)).toBe("dark");
+  expect(toggleTheme(storage, "dark")).toBe("festive");
+  expect(getStoredTheme(storage)).toBe("festive");
+  expect(toggleTheme(storage, "festive")).toBe("light");
+  expect(getStoredTheme(storage)).toBe("light");
 });
