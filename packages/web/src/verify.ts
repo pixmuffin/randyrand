@@ -1,29 +1,25 @@
 import {
   canonicalJson,
   sha256Hex,
-  type ReceiptBody,
+  type StoredBody,
 } from "../../worker/src/canonical";
 import { base64UrlDecode } from "../../worker/src/sign";
 
-export type VerifyOk = { ok: true; body: ReceiptBody };
+export type VerifyOk = { ok: true; body: StoredBody };
 export type VerifyFail = {
   ok: false;
   reason: "not-found" | "hash-mismatch" | "bad-signature" | "bad-hash" | "unavailable";
 };
 
-export async function verifyReceipt(opts: {
-  hash: string;
-  fetchFn: typeof fetch;
-}): Promise<VerifyOk | VerifyFail> {
-  if (!/^[0-9a-f]{64}$/.test(opts.hash)) {
-    return { ok: false, reason: "bad-hash" };
-  }
-  const fetchFn = opts.fetchFn;
+async function verifyStored(
+  hash: string,
+  fetchFn: typeof fetch,
+): Promise<VerifyOk | VerifyFail> {
   const unavailable: VerifyFail = { ok: false, reason: "unavailable" };
-  let receipt: { body: ReceiptBody; signature: string; keyId: string };
+  let receipt: { body: StoredBody; signature: string; keyId: string };
   let keysJson: { keys: { keyId: string; publicKey: string }[] };
   try {
-    const receiptRes = await fetchFn(`/api/receipts/${opts.hash}`);
+    const receiptRes = await fetchFn(`/api/receipts/${hash}`);
     if (receiptRes.status === 404) return { ok: false, reason: "not-found" };
     if (!receiptRes.ok) return unavailable;
     receipt = await receiptRes.json();
@@ -38,7 +34,7 @@ export async function verifyReceipt(opts: {
   if (!key) return { ok: false, reason: "bad-signature" };
   const payload = canonicalJson(receipt.body);
   const recomputed = await sha256Hex(payload);
-  if (recomputed !== opts.hash) return { ok: false, reason: "hash-mismatch" };
+  if (recomputed !== hash) return { ok: false, reason: "hash-mismatch" };
   const publicKey = await crypto.subtle.importKey(
     "raw",
     base64UrlDecode(key.publicKey),
@@ -54,4 +50,29 @@ export async function verifyReceipt(opts: {
   );
   if (!ok) return { ok: false, reason: "bad-signature" };
   return { ok: true, body: receipt.body };
+}
+
+export async function verifyReceipt(opts: {
+  hash: string;
+  fetchFn: typeof fetch;
+}): Promise<VerifyOk | VerifyFail> {
+  if (!/^[0-9a-f]{64}$/.test(opts.hash)) {
+    return { ok: false, reason: "bad-hash" };
+  }
+  const verified = await verifyStored(opts.hash, opts.fetchFn);
+  if (!verified.ok) return verified;
+  if (!("kind" in verified.body) || verified.body.kind !== "session") {
+    return verified;
+  }
+  for (const entry of verified.body.order) {
+    const draw = await verifyStored(entry.checkCode, opts.fetchFn);
+    if (!draw.ok) return draw;
+    if (!("kind" in draw.body) || draw.body.kind !== "draw") {
+      return { ok: false, reason: "hash-mismatch" };
+    }
+    if (draw.body.result.item !== entry.name) {
+      return { ok: false, reason: "hash-mismatch" };
+    }
+  }
+  return verified;
 }

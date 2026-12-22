@@ -1,5 +1,13 @@
 import { ValidationError, type Rng } from "@randyrand/core";
-import { canonicalJson, sha256Hex, type ReceiptBody } from "./canonical";
+import {
+  canonicalJson,
+  sha256Hex,
+  type RaffleDrawReceipt,
+  type RaffleOrderEntry,
+  type ReceiptBody,
+  type SessionReceipt,
+  type StoredBody,
+} from "./canonical";
 import { runDraw } from "./draw";
 import {
   exportPublicKey,
@@ -83,11 +91,26 @@ async function handleDraw(
   } catch {
     throw new ValidationError("body must be JSON");
   }
-  const { mode, inputs } = parseDrawRequest(raw);
+  const parsed = parseDrawRequest(raw);
+  const { mode, inputs } = parsed;
   const privateKey = await importSigningKey(env.RECEIPT_SIGNING_KEY);
-  const result = runDraw(env.rng ?? workerRng, mode, inputs);
   const issuedAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + NINETY_DAYS_MS).toISOString();
+
+  if (mode === "raffle") {
+    return await handleRaffleDraw({
+      env,
+      privateKey,
+      inputs,
+      previousSessionCheckCode: parsed.previousSessionCheckCode,
+      storeSession: parsed.storeSession !== false,
+      issuedAt,
+      expiresAt,
+      nowIso: issuedAt,
+    });
+  }
+
+  const result = runDraw(env.rng ?? workerRng, mode, inputs);
   const body: ReceiptBody = {
     v: 1,
     keyId: "v1",
@@ -97,25 +120,140 @@ async function handleDraw(
     issuedAt,
     expiresAt,
   };
+  const stored = await storeSignedBody(env, privateKey, body, issuedAt, expiresAt);
+  await env.store.deleteExpired(issuedAt, 20);
+  return json(200, {
+    result,
+    receiptHash: stored.hash,
+    signature: stored.signature,
+    issuedAt,
+    expiresAt,
+    keyId: "v1",
+  });
+}
+
+async function storeSignedBody(
+  env: WorkerEnv,
+  privateKey: CryptoKey,
+  body: StoredBody,
+  issuedAt: string,
+  expiresAt: string,
+): Promise<{ hash: string; signature: string }> {
   const payload = canonicalJson(body);
-  const receiptHash = await sha256Hex(payload);
+  const hash = await sha256Hex(payload);
   const signature = await signBody(privateKey, payload);
   await env.store.put({
-    hash: receiptHash,
+    hash,
     payload,
     signature,
     keyId: "v1",
     issuedAt,
     expiresAt,
   });
-  await env.store.deleteExpired(issuedAt, 20);
+  return { hash, signature };
+}
+
+async function handleRaffleDraw(opts: {
+  env: WorkerEnv;
+  privateKey: CryptoKey;
+  inputs: Record<string, unknown>;
+  previousSessionCheckCode?: string;
+  storeSession: boolean;
+  issuedAt: string;
+  expiresAt: string;
+  nowIso: string;
+}): Promise<Response> {
+  const tickets = opts.inputs.tickets as string[];
+  const prizes = (opts.inputs.prizes as string[]) ?? [];
+  const pick = runDraw(opts.env.rng ?? workerRng, "raffle", opts.inputs) as {
+    item: string;
+    index: number;
+  };
+  const prize = prizes[0];
+  const result = prize
+    ? { item: pick.item, index: pick.index, prize }
+    : { item: pick.item, index: pick.index };
+
+  let previousOrder: Array<RaffleOrderEntry & { checkCode: string }> = [];
+  if (opts.previousSessionCheckCode) {
+    const row = await opts.env.store.get(opts.previousSessionCheckCode);
+    if (!row || row.expiresAt <= opts.nowIso) {
+      throw new ValidationError("raffle session cannot be continued");
+    }
+    const previous = JSON.parse(row.payload) as StoredBody;
+    if (!("kind" in previous) || previous.kind !== "session") {
+      throw new ValidationError("raffle session cannot be continued");
+    }
+    previousOrder = previous.order;
+  }
+
+  const drawNumber = previousOrder.length + 1;
+  const currentEntry: RaffleOrderEntry = {
+    draw: drawNumber,
+    name: pick.item,
+    ...(prize ? { prize } : {}),
+  };
+  const drawBody: RaffleDrawReceipt = {
+    v: 2,
+    kind: "draw",
+    keyId: "v1",
+    mode: "raffle",
+    inputs: { tickets, prizes },
+    result,
+    order: [...previousOrder, currentEntry],
+    issuedAt: opts.issuedAt,
+    expiresAt: opts.expiresAt,
+  };
+  const storedDraw = await storeSignedBody(
+    opts.env,
+    opts.privateKey,
+    drawBody,
+    opts.issuedAt,
+    opts.expiresAt,
+  );
+  if (!opts.storeSession) {
+    await opts.env.store.deleteExpired(opts.issuedAt, 20);
+    return json(200, {
+      result,
+      receiptHash: storedDraw.hash,
+      signature: storedDraw.signature,
+      issuedAt: opts.issuedAt,
+      expiresAt: opts.expiresAt,
+      keyId: "v1",
+    });
+  }
+  const sessionBody: SessionReceipt = {
+    v: 2,
+    kind: "session",
+    keyId: "v1",
+    issuedAt: opts.issuedAt,
+    expiresAt: opts.expiresAt,
+    order: [
+      ...previousOrder,
+      {
+        draw: drawNumber,
+        name: pick.item,
+        checkCode: storedDraw.hash,
+        ...(prize ? { prize } : {}),
+      },
+    ],
+  };
+  const storedSession = await storeSignedBody(
+    opts.env,
+    opts.privateKey,
+    sessionBody,
+    opts.issuedAt,
+    opts.expiresAt,
+  );
+  await opts.env.store.deleteExpired(opts.issuedAt, 20);
   return json(200, {
     result,
-    receiptHash,
-    signature,
-    issuedAt,
-    expiresAt,
+    receiptHash: storedDraw.hash,
+    signature: storedDraw.signature,
+    issuedAt: opts.issuedAt,
+    expiresAt: opts.expiresAt,
     keyId: "v1",
+    sessionCheckCode: storedSession.hash,
   });
 }
 

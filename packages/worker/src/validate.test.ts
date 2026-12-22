@@ -44,6 +44,34 @@ test("parseDrawRequest rejects an empty raffle with a distinct error", () => {
   ).toThrow("raffle must not be empty");
 });
 
+test("parseDrawRequest raffle defaults prizes to empty", () => {
+  const parsed = parseDrawRequest({
+    mode: "raffle",
+    inputs: { tickets: ["ann"] },
+  });
+  expect(parsed.inputs).toEqual({ tickets: ["ann"], prizes: [] });
+});
+
+test("parseDrawRequest raffle trims prizes and keeps previous session code", () => {
+  const parsed = parseDrawRequest({
+    mode: "raffle",
+    inputs: { tickets: ["ann"], prizes: [" mug ", ""] },
+    previousSessionCheckCode: "a".repeat(64),
+  });
+  expect(parsed.inputs).toEqual({ tickets: ["ann"], prizes: ["mug"] });
+  expect(parsed.previousSessionCheckCode).toBe("a".repeat(64));
+});
+
+test("parseDrawRequest rejects an invalid previous session code", () => {
+  expect(() =>
+    parseDrawRequest({
+      mode: "raffle",
+      inputs: { tickets: ["ann"] },
+      previousSessionCheckCode: "nope",
+    }),
+  ).toThrow("previous session check code is invalid");
+});
+
 test("parseDrawRequest rejects more than 200 list items", () => {
   const items = Array.from({ length: 201 }, (_, i) => `i${i}`);
   expect(() =>

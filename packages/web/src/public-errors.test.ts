@@ -49,6 +49,21 @@ test("toPublicError keeps already-public messages", () => {
   );
 });
 
+test("toPublicError maps prize and raffle session errors", () => {
+  expect(toPublicError("Each prize must be 200 characters or fewer.")).toBe(
+    "Each prize must be 200 characters or fewer.",
+  );
+  expect(toPublicError("You can add up to 200 prizes.")).toBe(
+    "You can add up to 200 prizes.",
+  );
+  expect(toPublicError("raffle session cannot be continued")).toBe(
+    "This raffle could not be continued. Start a new raffle and try again.",
+  );
+  expect(toPublicError("prizes cannot exceed 200 entries")).toBe(
+    "You can add up to 200 prizes.",
+  );
+});
+
 test("toPublicError hides unknown technical messages", () => {
   expect(toPublicError("unknown mode")).toBe(
     "Could not get a result. Check the form and try again.",

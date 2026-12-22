@@ -6,6 +6,7 @@ export type SignedDraw = {
   issuedAt: string;
   expiresAt: string;
   keyId: string;
+  sessionCheckCode?: string;
 };
 
 export type UnsignedDraw = {
@@ -20,12 +21,23 @@ export async function postDraw(
   fetchFn: typeof fetch,
   mode: string,
   inputs: Record<string, unknown>,
-  options: { timeoutMs?: number } = {},
+  options: {
+    timeoutMs?: number;
+    previousSessionCheckCode?: string;
+    storeSession?: boolean;
+  } = {},
 ): Promise<SignedDraw> {
+  const payloadBody: Record<string, unknown> = { mode, inputs };
+  if (options.previousSessionCheckCode) {
+    payloadBody.previousSessionCheckCode = options.previousSessionCheckCode;
+  }
+  if (options.storeSession === false) {
+    payloadBody.storeSession = false;
+  }
   const res = await fetchFn("/api/draw", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ mode, inputs }),
+    body: JSON.stringify(payloadBody),
     signal: AbortSignal.timeout(options.timeoutMs ?? DRAW_TIMEOUT_MS),
   });
   const payload = (await res.json()) as { error?: string } & Record<string, unknown>;
@@ -45,5 +57,8 @@ export async function postDraw(
     issuedAt: String(payload.issuedAt),
     expiresAt: String(payload.expiresAt),
     keyId: String(payload.keyId),
+    ...(typeof payload.sessionCheckCode === "string"
+      ? { sessionCheckCode: payload.sessionCheckCode }
+      : {}),
   };
 }

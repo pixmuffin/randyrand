@@ -37,14 +37,17 @@
       <header class="hero">
         <div class="hero-top">
           <p class="eyebrow">Results you can check</p>
-          <button
-            type="button"
-            id="theme-toggle"
-            class="theme-toggle"
-            aria-label="Toggle dark mode"
-          >
-            Theme
-          </button>
+          <div class="hero-actions">
+            <a class="help-link" href="/help.html">How this works</a>
+            <button
+              type="button"
+              id="theme-toggle"
+              class="theme-toggle"
+              aria-label="Toggle dark mode"
+            >
+              Theme
+            </button>
+          </div>
         </div>
         <h1 class="brand">randyrand</h1>
         <p class="tagline">
@@ -72,29 +75,80 @@
       </nav>
 
       <section class="panel" id="panel">
-        <div id="controls" class="controls"></div>
-        <p id="error" class="error hidden" role="alert"></p>
-        <div class="stage">
-          <div id="visual" class="visual" aria-hidden="true"></div>
-          <p id="result" class="result" aria-live="polite">Choose a mode, then get a result</p>
-        </div>
-        <div id="raffle-winners" class="raffle-winners hidden">
-          <h2>Winners in this raffle</h2>
-          <ol id="raffle-winners-list"></ol>
-        </div>
-        <div id="check-code-group" class="check-code-group hidden">
-          <p class="check-code-label">Check code</p>
-          <p id="receipt" class="receipt" aria-label="Check code"></p>
-          <p class="field-note">Use this code to check the result. Anyone with the code can view it for 90 days.</p>
-          <div class="receipt-actions">
-            <button type="button" id="copy-hash" class="text-btn">Copy check code</button>
-            <button type="button" id="verify-open" class="text-btn">Check this result</button>
+        <div class="draw-layout">
+          <div class="draw-result">
+            <div class="stage">
+              <div id="visual" class="visual" aria-hidden="true"></div>
+              <p class="result-row">
+                <span id="result-check" class="result-check hidden" aria-hidden="true">✓</span>
+                <span id="result" class="result" aria-live="polite">Choose a mode, then get a result</span>
+              </p>
+            </div>
+            <p id="all-drawn" class="all-drawn hidden">All names have been drawn.</p>
+            <div id="raffle-winners" class="raffle-winners hidden">
+              <h2>Winners in this raffle</h2>
+              <ol id="raffle-winners-list"></ol>
+            </div>
+            <div id="check-code-group" class="check-code-group hidden">
+              <div class="code-label-row">
+                <p class="check-code-label">Check code</p>
+                <button
+                  type="button"
+                  class="hint-btn"
+                  aria-label="What a check code is"
+                  aria-describedby="check-code-help"
+                  aria-expanded="false"
+                >
+                  ?
+                </button>
+              </div>
+              <p id="receipt" class="receipt" aria-label="Check code"></p>
+              <p id="check-code-help" class="hint-tooltip hidden" role="tooltip">
+                This is the check code for this result. Use this code to check the result. Anyone with the code can view it for 90 days.
+              </p>
+              <div class="receipt-actions">
+                <button type="button" id="copy-hash" class="text-btn">Copy check code</button>
+                <button type="button" id="verify-open" class="text-btn">Check this result</button>
+              </div>
+            </div>
+            <div id="session-code-group" class="check-code-group session-code-group hidden">
+              <div class="code-label-row">
+                <p class="check-code-label">Session check code</p>
+                <button
+                  type="button"
+                  class="hint-btn"
+                  aria-label="What a session check code is"
+                  aria-describedby="session-code-help"
+                  aria-expanded="false"
+                >
+                  ?
+                </button>
+              </div>
+              <p id="session-receipt" class="receipt" aria-label="Session check code"></p>
+              <p id="session-code-help" class="hint-tooltip hidden" role="tooltip">
+                This is the session check code for the whole raffle. Use this code to check the whole raffle so far, including the order of winners.
+              </p>
+              <div class="receipt-actions">
+                <button type="button" id="copy-session" class="text-btn">Copy session check code</button>
+                <button type="button" id="verify-session" class="text-btn">Check this raffle</button>
+              </div>
+            </div>
+            <p id="unsigned" class="unsigned hidden" role="status"></p>
+            <p id="raffle-unverified" class="unsigned hidden" role="status"></p>
+            <p id="copy-toast" class="copy-toast hidden" role="status">Check code copied</p>
+          </div>
+          <div class="draw-options">
+            <div id="controls" class="controls"></div>
+            <p id="error" class="error hidden" role="alert"></p>
+            <p id="raffle-hint" class="field-note hidden">Each draw picks one winner. You can keep drawing until every name has been drawn.</p>
+            <p id="draw-status" class="draw-status hidden" role="status"></p>
+            <button type="button" id="generate" class="cta">Get a result</button>
+            <div id="raffle-finish-actions" class="raffle-finish-actions hidden">
+              <button type="button" id="continue-raffle" class="cta">Continue this raffle</button>
+              <button type="button" id="new-raffle" class="text-btn">Start a new raffle</button>
+            </div>
           </div>
         </div>
-        <p id="unsigned" class="unsigned hidden" role="status"></p>
-        <p id="copy-toast" class="copy-toast hidden" role="status">Check code copied</p>
-        <p id="draw-status" class="draw-status hidden" role="status"></p>
-        <button type="button" id="generate" class="cta">Get a result</button>
       </section>
 
       <section

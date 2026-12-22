@@ -2,11 +2,18 @@ import { expect, test } from "bun:test";
 import {
   addTicket,
   applyWinner,
+  continueRaffle,
   createRaffleSession,
+  finishDraw,
   pasteTickets,
   reconcileRaffleWinner,
   recordRaffleWinner,
   removeTicket,
+  markUnverified,
+  setRemainingPrizes,
+  setSessionCheckCode,
+  startNewRaffle,
+  takePrize,
 } from "./raffle-session";
 
 const newId = () => "s1";
@@ -14,8 +21,12 @@ const newId = () => "s1";
 test("createRaffleSession starts closed with no winners", () => {
   expect(createRaffleSession()).toEqual({
     tickets: [],
+    prizes: [],
     sessionId: null,
     winners: [],
+    finished: false,
+    verified: true,
+    sessionCheckCode: null,
   });
 });
 
@@ -45,15 +56,34 @@ test("addTicket keeps the open session", () => {
   expect(session.tickets).toEqual(["ann", "bob"]);
 });
 
+test("replacing the list keeps remaining prizes", () => {
+  let session = pasteTickets(createRaffleSession(), "ann\nbob", () => "s1");
+  session = setRemainingPrizes(session, "mug\nbook");
+  session = pasteTickets(session, "cam", () => "s2");
+  expect(session.tickets).toEqual(["cam"]);
+  expect(session.prizes).toEqual(["mug", "book"]);
+  expect(session.sessionId).toBe("s2");
+  expect(session.winners).toEqual([]);
+});
+
 test("replacing the list starts a new session and clears winners", () => {
   let session = pasteTickets(createRaffleSession(), "ann\nbob", () => "s1");
   session = recordRaffleWinner(session, { name: "ann" });
   session = pasteTickets(session, "cam", () => "s2");
-  expect(session).toEqual({
-    tickets: ["cam"],
-    sessionId: "s2",
-    winners: [],
-  });
+  expect(session.tickets).toEqual(["cam"]);
+  expect(session.sessionId).toBe("s2");
+  expect(session.winners).toEqual([]);
+  expect(session.finished).toBe(false);
+});
+
+test("drawing the last name keeps the finished session", () => {
+  let session = pasteTickets(createRaffleSession(), "ann", () => "s1");
+  session = recordRaffleWinner(session, { name: "ann" });
+  session = finishDraw(session, 0);
+  expect(session.tickets).toEqual([]);
+  expect(session.sessionId).toBe("s1");
+  expect(session.winners.map((w) => w.name)).toEqual(["ann"]);
+  expect(session.finished).toBe(true);
 });
 
 test("removing the last name closes the session", () => {
@@ -63,7 +93,45 @@ test("removing the last name closes the session", () => {
     receiptHash: "a".repeat(64),
   });
   session = removeTicket(session, 0);
-  expect(session).toEqual({ tickets: [], sessionId: null, winners: [] });
+  expect(session.tickets).toEqual([]);
+  expect(session.sessionId).toBeNull();
+  expect(session.winners).toEqual([]);
+});
+
+test("continueRaffle reopens a finished raffle", () => {
+  let session = pasteTickets(createRaffleSession(), "ann", () => "s1");
+  session = recordRaffleWinner(session, { name: "ann" });
+  session = finishDraw(session, 0);
+  session = continueRaffle(session);
+  session = addTicket(session, "bob", () => "s2");
+  expect(session.sessionId).toBe("s1");
+  expect(session.finished).toBe(false);
+  expect(session.tickets).toEqual(["bob"]);
+  expect(session.winners.map((w) => w.name)).toEqual(["ann"]);
+});
+
+test("startNewRaffle clears names, prizes, and winners", () => {
+  let session = pasteTickets(createRaffleSession(), "ann", () => "s1");
+  session = setRemainingPrizes(session, "mug");
+  session = recordRaffleWinner(session, { name: "ann", prize: "mug" });
+  session = finishDraw(session, 0);
+  expect(startNewRaffle()).toEqual(createRaffleSession());
+});
+
+test("an unsigned draw keeps the earlier session check code", () => {
+  let session = pasteTickets(createRaffleSession(), "ann\nbob", () => "s1");
+  session = setSessionCheckCode(session, "a".repeat(64));
+  session = markUnverified(session);
+  expect(session.verified).toBe(false);
+  expect(session.sessionCheckCode).toBe("a".repeat(64));
+});
+
+test("takePrize assigns the next remaining prize", () => {
+  let session = pasteTickets(createRaffleSession(), "ann\nbob", () => "s1");
+  session = setRemainingPrizes(session, "mug\nbook");
+  const first = takePrize(session);
+  expect(first.prize).toBe("mug");
+  expect(first.session.prizes).toEqual(["book"]);
 });
 
 test("recordRaffleWinner appends to the open session", () => {
@@ -114,10 +182,10 @@ test("reconcileRaffleWinner removes the winner when the list still matches", () 
     ["ann", "bob", "cam"],
     { index: 1, item: "bob" },
   );
-  expect(out).toEqual({
-    ok: true,
-    session: { tickets: ["ann", "cam"], sessionId: null, winners: [] },
-  });
+  expect(out.ok).toBe(true);
+  if (out.ok) {
+    expect(out.session.tickets).toEqual(["ann", "cam"]);
+  }
 });
 
 test("reconcileRaffleWinner refuses when the live list changed", () => {

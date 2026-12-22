@@ -196,6 +196,139 @@ test("receipt lookup store failure is 503 service unavailable, not draw unavaila
   );
 });
 
+test("POST raffle draw stores a v2 receipt and a session snapshot", async () => {
+  const { env } = await testEnv();
+  const res = await handleRequest(
+    new Request("https://randyrand.test/api/draw", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "raffle",
+        inputs: { tickets: ["ann", "bob"], prizes: ["mug"] },
+      }),
+    }),
+    env,
+  );
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as {
+    result: { item: string; index: number; prize?: string };
+    receiptHash: string;
+    sessionCheckCode: string;
+  };
+  expect(json.result.prize).toBe("mug");
+  expect(json.sessionCheckCode).toMatch(/^[0-9a-f]{64}$/);
+
+  const draw = await handleRequest(
+    new Request(`https://randyrand.test/api/receipts/${json.receiptHash}`),
+    env,
+  );
+  const drawBody = ((await draw.json()) as { body: { v: number; kind: string; order: unknown[] } }).body;
+  expect(drawBody.v).toBe(2);
+  expect(drawBody.kind).toBe("draw");
+  expect(drawBody.order).toHaveLength(1);
+
+  const session = await handleRequest(
+    new Request(`https://randyrand.test/api/receipts/${json.sessionCheckCode}`),
+    env,
+  );
+  const sessionBody = (
+    (await session.json()) as {
+      body: { kind: string; order: { checkCode: string; name: string }[] };
+    }
+  ).body;
+  expect(sessionBody.kind).toBe("session");
+  expect(sessionBody.order[0]?.checkCode).toBe(json.receiptHash);
+});
+
+test("second raffle draw chains from the previous session code", async () => {
+  const { env } = await testEnv();
+  const first = await handleRequest(
+    new Request("https://randyrand.test/api/draw", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "raffle",
+        inputs: { tickets: ["ann", "bob"], prizes: ["mug", "book"] },
+      }),
+    }),
+    env,
+  );
+  const firstJson = (await first.json()) as {
+    result: { item: string };
+    sessionCheckCode: string;
+    receiptHash: string;
+  };
+  const remaining = ["ann", "bob"].filter((name) => name !== firstJson.result.item);
+  const second = await handleRequest(
+    new Request("https://randyrand.test/api/draw", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "raffle",
+        inputs: { tickets: remaining, prizes: ["book"] },
+        previousSessionCheckCode: firstJson.sessionCheckCode,
+      }),
+    }),
+    env,
+  );
+  expect(second.status).toBe(200);
+  const secondJson = (await second.json()) as { sessionCheckCode: string };
+  expect(secondJson.sessionCheckCode).not.toBe(firstJson.sessionCheckCode);
+
+  const earlier = await handleRequest(
+    new Request(
+      `https://randyrand.test/api/receipts/${firstJson.sessionCheckCode}`,
+    ),
+    env,
+  );
+  expect(earlier.status).toBe(200);
+  const later = await handleRequest(
+    new Request(
+      `https://randyrand.test/api/receipts/${secondJson.sessionCheckCode}`,
+    ),
+    env,
+  );
+  const laterBody = (
+    (await later.json()) as { body: { order: unknown[] } }
+  ).body;
+  expect(laterBody.order).toHaveLength(2);
+});
+
+test("raffle draw can skip the session snapshot", async () => {
+  const { env } = await testEnv();
+  const res = await handleRequest(
+    new Request("https://randyrand.test/api/draw", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "raffle",
+        inputs: { tickets: ["ann"] },
+        storeSession: false,
+      }),
+    }),
+    env,
+  );
+  expect(res.status).toBe(200);
+  const json = (await res.json()) as {
+    receiptHash: string;
+    sessionCheckCode?: string;
+  };
+  expect(json.receiptHash).toMatch(/^[0-9a-f]{64}$/);
+  expect(json.sessionCheckCode).toBeUndefined();
+});
+
+test("raffle draw with an unknown previous session code is 400", async () => {
+  const { env } = await testEnv();
+  const res = await handleRequest(
+    new Request("https://randyrand.test/api/draw", {
+      method: "POST",
+      body: JSON.stringify({
+        mode: "raffle",
+        inputs: { tickets: ["ann"] },
+        previousSessionCheckCode: "a".repeat(64),
+      }),
+    }),
+    env,
+  );
+  expect(res.status).toBe(400);
+});
+
 test("draw store failure is 503 draw unavailable", async () => {
   const { env } = await testEnv();
   const broken = {

@@ -6,7 +6,7 @@ export const COPY = {
   tagline: "Get a random result. You can check it for 90 days.",
   emptyResult: "Choose a mode, then get a result",
   getResult: "Get a result",
-  drawWinner: "Draw winner",
+  drawWinner: "Draw the next winner",
   busy: "Getting a result…",
   trustSummary: "Why you can trust these results",
   trustPoints: [
@@ -21,6 +21,10 @@ export const COPY = {
   checkCodeCopied: "Check code copied",
   checkCodeHelper:
     "Use this code to check the result. Anyone with the code can view it for 90 days.",
+  checkCodeHelp: "What a check code is",
+  copySessionCheckCode: "Copy session check code",
+  checkThisRaffle: "Check this raffle",
+  sessionCheckHelp: "What a session check code is",
   privacyNote:
     "Names and list items are stored for 90 days. Anyone with the check code can view them.",
   noOptions: "No options. Get a result.",
@@ -31,7 +35,19 @@ export const COPY = {
   diceSides: "Sides on each die",
   dicePresets: "Common dice",
   pasteNames: "Paste names, one per line",
-  replaceNames: "Replace names",
+  replaceNames: "Update names",
+  prizes: "Prizes, one per line (optional)",
+  raffleHint:
+    "Each draw picks one winner. You can keep drawing until every name has been drawn.",
+  allDrawn: "All names have been drawn.",
+  continueRaffle: "Continue this raffle",
+  newRaffle: "Start a new raffle",
+  raffleUnverified: "This raffle is not verified.",
+  sessionCheckCode: "Session check code",
+  sessionCheckHelper:
+    "Use this code to check the whole raffle so far, including the order of winners.",
+  helpLink: "How this works",
+  verifySessionValid: "This raffle is valid",
   addName: "Add a name",
   namesLeft: "Names left",
   addNameHint: "Add at least one name.",
@@ -72,6 +88,6 @@ export function formatDrawResult(mode: HistoryMode, result: unknown): string {
     : `${dice.faces.join(" + ")} = ${dice.sum}`;
 }
 
-export function formatRaffleResult(winner: string): string {
-  return `The winner is ${winner}`;
+export function formatRaffleResult(winner: string, prize?: string): string {
+  return prize ? `The winner is ${winner} — ${prize}` : `The winner is ${winner}`;
 }

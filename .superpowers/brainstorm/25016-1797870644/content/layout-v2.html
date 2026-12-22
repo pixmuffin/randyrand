@@ -1,0 +1,63 @@
+<h2>Split draw panel, with the result on the left</h2>
+<p class="subtitle">Desktop and iPad. Phone stays one column, result first. Check a result and Recent results stay underneath. Reply in chat if this looks right.</p>
+
+<style>
+  .rr-wrap { display: grid; gap: 16px; }
+  .rr-grid { display: grid; gap: 8px; font: 13px/1.35 system-ui, sans-serif; color: #0b1f1c; }
+  .rr-bar, .rr-box, .rr-result, .rr-side, .rr-code { border: 1px solid #5d7a73; border-radius: 8px; padding: 8px; background: #f7fcf9; }
+  .rr-bar { background: #e8f6f0; font-weight: 600; }
+  .rr-result { min-height: 88px; display: grid; place-items: center; background: #eef8f3; font-weight: 700; font-size: 20px; text-align: center; }
+  .rr-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rr-label { font-size: 11px; color: #2a4741; margin-bottom: 4px; }
+  .rr-btn { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 999px; background: #0b1f1c; color: #d6ff3f; font-weight: 600; }
+  .rr-code { margin-top: 8px; font-size: 12px; }
+  .mockup-body { background: #f3faf6; }
+</style>
+
+<div class="rr-wrap">
+  <div class="mockup">
+    <div class="mockup-header">Number mode</div>
+    <div class="mockup-body">
+      <div class="rr-grid">
+        <div class="rr-bar">randyrand · Number List True / False Coin Dice Raffle</div>
+        <div class="rr-split">
+          <div>
+            <div class="rr-label">Left: result</div>
+            <div class="rr-result">45</div>
+            <div class="rr-code">Check code<br>d0b48adf…9acb<br>Copy · Check this result</div>
+          </div>
+          <div class="rr-box">
+            <div class="rr-label">Right: options</div>
+            Lowest number<br>Highest number
+            <div class="rr-btn">Get a result</div>
+          </div>
+        </div>
+        <div class="rr-side">Check a result</div>
+        <div class="rr-side">Recent results</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">Raffle mode</div>
+    <div class="mockup-body">
+      <div class="rr-grid">
+        <div class="rr-bar">randyrand · Raffle</div>
+        <div class="rr-split">
+          <div>
+            <div class="rr-label">Left: result</div>
+            <div class="rr-result">The winner is ann</div>
+            <div class="rr-code">Winners in this raffle<br>1. ann — mug<br>Session check code</div>
+          </div>
+          <div class="rr-box">
+            <div class="rr-label">Right: options</div>
+            Paste names<br>Update names<br>Prizes, one per line (optional)<br>Add a name<br>Names left
+            <div class="rr-btn">Draw the next winner</div>
+          </div>
+        </div>
+        <div class="rr-side">Check a result</div>
+        <div class="rr-side">Recent results</div>
+      </div>
+    </div>
+  </div>
+</div>

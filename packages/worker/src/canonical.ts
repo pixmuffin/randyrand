@@ -10,6 +10,36 @@ export type ReceiptBody = {
   expiresAt: string;
 };
 
+export type RaffleOrderEntry = {
+  draw: number;
+  name: string;
+  checkCode?: string;
+  prize?: string;
+};
+
+export type RaffleDrawReceipt = {
+  v: 2;
+  kind: "draw";
+  keyId: string;
+  mode: "raffle";
+  inputs: { tickets: string[]; prizes: string[] };
+  result: { item: string; index: number; prize?: string };
+  order: RaffleOrderEntry[];
+  issuedAt: string;
+  expiresAt: string;
+};
+
+export type SessionReceipt = {
+  v: 2;
+  kind: "session";
+  keyId: string;
+  issuedAt: string;
+  expiresAt: string;
+  order: Array<RaffleOrderEntry & { checkCode: string }>;
+};
+
+export type StoredBody = ReceiptBody | RaffleDrawReceipt | SessionReceipt;
+
 export function canonicalJson(value: unknown): string {
   return JSON.stringify(sortValue(value));
 }

@@ -19,6 +19,37 @@ test("postDraw returns signed payload", async () => {
   expect(draw.receiptHash).toHaveLength(64);
 });
 
+test("postDraw sends raffle session fields and reads sessionCheckCode", async () => {
+  let sent: unknown;
+  const fetchFn = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body));
+    return new Response(
+      JSON.stringify({
+        result: { item: "ann", index: 0 },
+        receiptHash: "a".repeat(64),
+        signature: "sig",
+        issuedAt: "2026-12-21T00:00:00.000Z",
+        expiresAt: "2027-03-21T00:00:00.000Z",
+        keyId: "v1",
+        sessionCheckCode: "b".repeat(64),
+      }),
+      { status: 200 },
+    );
+  }) as typeof fetch;
+  const draw = await postDraw(
+    fetchFn,
+    "raffle",
+    { tickets: ["ann"], prizes: ["mug"] },
+    { previousSessionCheckCode: "c".repeat(64), storeSession: true },
+  );
+  expect(sent).toEqual({
+    mode: "raffle",
+    inputs: { tickets: ["ann"], prizes: ["mug"] },
+    previousSessionCheckCode: "c".repeat(64),
+  });
+  expect(draw.sessionCheckCode).toBe("b".repeat(64));
+});
+
 test("postDraw surfaces 400 without treating it as fallback", async () => {
   const fetchFn = (async () =>
     new Response(JSON.stringify({ error: "unknown mode" }), {

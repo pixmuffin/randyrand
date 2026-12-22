@@ -12,3 +12,12 @@ test("prepareDrawInputs keeps a valid list", () => {
     items: ["a", "b"],
   });
 });
+
+test("prepareDrawInputs keeps raffle tickets and prizes", () => {
+  expect(
+    prepareDrawInputs("raffle", { tickets: [" ann "], prizes: [" mug ", ""] }),
+  ).toEqual({
+    tickets: ["ann"],
+    prizes: ["mug"],
+  });
+});

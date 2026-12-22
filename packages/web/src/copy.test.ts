@@ -12,7 +12,26 @@ test("chrome and trust copy match the spec", () => {
   expect(COPY.tagline).toBe("Get a random result. You can check it for 90 days.");
   expect(COPY.emptyResult).toBe("Choose a mode, then get a result");
   expect(COPY.getResult).toBe("Get a result");
-  expect(COPY.drawWinner).toBe("Draw winner");
+  expect(COPY.drawWinner).toBe("Draw the next winner");
+  expect(COPY.replaceNames).toBe("Update names");
+  expect(COPY.helpLink).toBe("How this works");
+  expect(COPY.verifySessionValid).toBe("This raffle is valid");
+  expect(COPY.prizes).toBe("Prizes, one per line (optional)");
+  expect(COPY.raffleHint).toBe(
+    "Each draw picks one winner. You can keep drawing until every name has been drawn.",
+  );
+  expect(COPY.allDrawn).toBe("All names have been drawn.");
+  expect(COPY.continueRaffle).toBe("Continue this raffle");
+  expect(COPY.newRaffle).toBe("Start a new raffle");
+  expect(COPY.raffleUnverified).toBe("This raffle is not verified.");
+  expect(COPY.sessionCheckCode).toBe("Session check code");
+  expect(COPY.sessionCheckHelper).toBe(
+    "Use this code to check the whole raffle so far, including the order of winners.",
+  );
+  expect(COPY.checkCodeHelp).toBe("What a check code is");
+  expect(COPY.sessionCheckHelp).toBe("What a session check code is");
+  expect(COPY.copySessionCheckCode).toBe("Copy session check code");
+  expect(COPY.checkThisRaffle).toBe("Check this raffle");
   expect(COPY.busy).toBe("Getting a result…");
   expect(COPY.trustSummary).toBe("Why you can trust these results");
   expect(COPY.trustPoints).toEqual([
@@ -41,4 +60,5 @@ test("mode labels and result text are public English", () => {
   expect(formatDrawResult("dice", { faces: [2, 5], sum: 7 })).toBe("2 + 5 = 7");
   expect(formatDrawResult("list", { item: "tacos", index: 1 })).toBe("tacos");
   expect(formatRaffleResult("ann")).toBe("The winner is ann");
+  expect(formatRaffleResult("ann", "mug")).toBe("The winner is ann — mug");
 });

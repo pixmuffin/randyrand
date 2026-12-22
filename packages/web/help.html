@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="How to use randyrand to get a random result and check it."
+    />
+    <title>How this works</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("randyrand.theme");
+          var system = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+          var theme = stored === "light" || stored === "dark" ? stored : system;
+          document.documentElement.dataset.theme = theme;
+        } catch (_) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#help">Skip to the help</a>
+    <main class="shell help-page">
+      <p><a href="/">Back to randyrand</a></p>
+      <h1>How this works</h1>
+      <div id="help">
+        <h2>Get a result</h2>
+        <ol>
+          <li>Choose a mode.</li>
+          <li>Fill in any options for that mode.</li>
+          <li>Select Get a result.</li>
+        </ol>
+        <h2>Check a saved result</h2>
+        <p>A saved result comes with a check code.</p>
+        <p>Anyone with that code can check the result for 90 days.</p>
+        <p>Paste the check code into Check a result, then select Check this result.</p>
+        <h2>Unsigned results</h2>
+        <p>If a result cannot be saved, it is marked unsigned. You cannot check that result later.</p>
+        <h2>Raffle</h2>
+        <p>Paste names, one per line. You can add a prize list if you want. The first winner gets the first prize.</p>
+        <p>Each draw picks one winner. You can keep drawing until every name has been drawn.</p>
+        <p>A verified raffle also has a session check code. That code checks the winners so far, including the order they were drawn.</p>
+        <p>Names and prizes in a saved raffle can be viewed by anyone with the check code.</p>
+        <p>If a raffle draw cannot be saved, that raffle is not verified.</p>
+      </div>
+    </main>
+  </body>
+</html>

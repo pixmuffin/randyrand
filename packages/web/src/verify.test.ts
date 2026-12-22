@@ -162,6 +162,65 @@ test("verifyReceipt reports unavailable when /api/keys fails", async () => {
   expect(result).toEqual({ ok: false, reason: "unavailable" });
 });
 
+test("verifyReceipt checks every draw listed in a session", async () => {
+  const pair = await crypto.subtle.generateKey("Ed25519", true, [
+    "sign",
+    "verify",
+  ]);
+  const publicKey = await exportPublicKey(pair.privateKey);
+  const drawBody = {
+    v: 2 as const,
+    kind: "draw" as const,
+    keyId: "v1",
+    mode: "raffle" as const,
+    inputs: { tickets: ["ann"], prizes: ["mug"] },
+    result: { item: "ann", index: 0, prize: "mug" },
+    order: [{ draw: 1, name: "ann", prize: "mug" }],
+    issuedAt: "2026-12-21T00:00:00.000Z",
+    expiresAt: "2027-03-21T00:00:00.000Z",
+  };
+  const drawPayload = canonicalJson(drawBody);
+  const drawHash = await sha256Hex(drawPayload);
+  const drawSig = await signBody(pair.privateKey, drawPayload);
+  const sessionBody = {
+    v: 2 as const,
+    kind: "session" as const,
+    keyId: "v1",
+    issuedAt: "2026-12-21T00:00:00.000Z",
+    expiresAt: "2027-03-21T00:00:00.000Z",
+    order: [
+      { draw: 1, name: "ann", checkCode: drawHash, prize: "mug" },
+    ],
+  };
+  const sessionPayload = canonicalJson(sessionBody);
+  const sessionHash = await sha256Hex(sessionPayload);
+  const sessionSig = await signBody(pair.privateKey, sessionPayload);
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/api/keys")) {
+      return Response.json({
+        keys: [{ keyId: "v1", alg: "Ed25519", publicKey }],
+      });
+    }
+    if (url.endsWith(sessionHash)) {
+      return Response.json({
+        hash: sessionHash,
+        body: sessionBody,
+        signature: sessionSig,
+        keyId: "v1",
+      });
+    }
+    return Response.json({
+      hash: drawHash,
+      body: drawBody,
+      signature: drawSig,
+      keyId: "v1",
+    });
+  }) as typeof fetch;
+  const result = await verifyReceipt({ hash: sessionHash, fetchFn });
+  expect(result.ok).toBe(true);
+});
+
 test("verifyReceipt reports unavailable on malformed JSON", async () => {
   const fetchFn = (async () =>
     new Response("<html>oops</html>", { status: 200 })) as typeof fetch;

@@ -1,0 +1,90 @@
+<h2>Which two-column layout works better on desktop and iPad?</h2>
+<p class="subtitle">Phone stays one column. Click a layout to select it, then reply in chat.</p>
+
+<style>
+  .rr-grid { display: grid; gap: 8px; font: 13px/1.35 system-ui, sans-serif; color: #0b1f1c; }
+  .rr-bar, .rr-box, .rr-result, .rr-side { border: 1px solid #5d7a73; border-radius: 8px; padding: 8px; background: #f7fcf9; }
+  .rr-bar { background: #e8f6f0; font-weight: 600; }
+  .rr-result { min-height: 72px; display: grid; place-items: center; background: #eef8f3; font-weight: 700; font-size: 18px; }
+  .rr-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rr-label { font-size: 11px; color: #2a4741; margin-bottom: 4px; }
+  .rr-btn { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 999px; background: #0b1f1c; color: #d6ff3f; font-weight: 600; }
+  .cards { align-items: stretch; }
+  .card-image { padding: 12px; background: #f3faf6; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="rr-grid">
+        <div class="rr-bar">randyrand · modes</div>
+        <div class="rr-split">
+          <div class="rr-box">
+            <div class="rr-label">Left</div>
+            Lowest / highest<br>Draw controls
+            <div class="rr-btn">Get a result</div>
+          </div>
+          <div class="rr-result">45</div>
+        </div>
+        <div class="rr-side">Check a result</div>
+        <div class="rr-side">Recent results</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. Split the draw panel</h3>
+      <p>Options and the button sit on the left. The result sits on the right. Check a result and Recent results stay underneath.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="rr-grid">
+        <div class="rr-bar">randyrand · modes</div>
+        <div class="rr-split">
+          <div class="rr-box">
+            <div class="rr-label">Left</div>
+            Draw controls
+            <div class="rr-result" style="margin-top:8px;min-height:56px;">45</div>
+            <div class="rr-btn">Get a result</div>
+          </div>
+          <div>
+            <div class="rr-side">Check a result</div>
+            <div class="rr-side" style="margin-top:8px;">Recent results</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. Split the page</h3>
+      <p>The whole draw stays on the left. Check a result and Recent results sit on the right, so less scrolling.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="rr-grid">
+        <div class="rr-bar">randyrand · modes</div>
+        <div class="rr-split">
+          <div>
+            <div class="rr-split">
+              <div class="rr-box">
+                <div class="rr-label">Draw</div>
+                Controls
+                <div class="rr-btn">Get a result</div>
+              </div>
+              <div class="rr-result" style="min-height:88px;">45</div>
+            </div>
+          </div>
+          <div>
+            <div class="rr-side">Check a result</div>
+            <div class="rr-side" style="margin-top:8px;">Recent results</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. Both splits</h3>
+      <p>The page splits left and right, and the draw panel also splits options from the result.</p>
+    </div>
+  </div>
+</div>

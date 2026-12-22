@@ -12,11 +12,17 @@ import {
 import { newHistoryId } from "./ids";
 import {
   addTicket,
+  continueRaffle,
   createRaffleSession,
+  markUnverified,
   pasteTickets,
   reconcileRaffleWinner,
   recordRaffleWinner,
   removeTicket,
+  setRemainingPrizes,
+  setSessionCheckCode,
+  startNewRaffle,
+  takePrize,
   type RaffleSession,
 } from "./raffle-session";
 import {
@@ -27,6 +33,11 @@ import {
   type Theme,
 } from "./theme";
 import { COPY, formatDrawResult, formatRaffleResult } from "./copy";
+import {
+  createModeViewStore,
+  emptyModeView,
+  type ModeView,
+} from "./mode-view";
 import { renderHistoryList } from "./history-view";
 import { prepareDrawInputs } from "./prepare-draw";
 import { toPublicError } from "./public-errors";
@@ -41,6 +52,7 @@ const fatalEl = document.querySelector<HTMLElement>("#fatal")!;
 const controlsEl = document.querySelector<HTMLElement>("#controls")!;
 const errorEl = document.querySelector<HTMLElement>("#error")!;
 const resultEl = document.querySelector<HTMLElement>("#result")!;
+const resultCheckEl = document.querySelector<HTMLElement>("#result-check")!;
 const visualEl = document.querySelector<HTMLElement>("#visual")!;
 const statusEl = document.querySelector<HTMLElement>("#draw-status")!;
 const generateBtn = document.querySelector<HTMLButtonElement>("#generate")!;
@@ -57,6 +69,13 @@ const raffleWinnersEl =
   document.querySelector<HTMLElement>("#raffle-winners")!;
 const raffleWinnersList =
   document.querySelector<HTMLOListElement>("#raffle-winners-list")!;
+const allDrawnEl = document.querySelector<HTMLElement>("#all-drawn")!;
+const raffleHintEl = document.querySelector<HTMLElement>("#raffle-hint")!;
+const finishActionsEl =
+  document.querySelector<HTMLElement>("#raffle-finish-actions")!;
+const continueRaffleBtn =
+  document.querySelector<HTMLButtonElement>("#continue-raffle")!;
+const newRaffleBtn = document.querySelector<HTMLButtonElement>("#new-raffle")!;
 const checkCodeGroup =
   document.querySelector<HTMLElement>("#check-code-group")!;
 const receiptEl = document.querySelector<HTMLElement>("#receipt")!;
@@ -64,7 +83,17 @@ const copyHashBtn =
   document.querySelector<HTMLButtonElement>("#copy-hash")!;
 const verifyOpenBtn =
   document.querySelector<HTMLButtonElement>("#verify-open")!;
+const sessionCodeGroup =
+  document.querySelector<HTMLElement>("#session-code-group")!;
+const sessionReceiptEl =
+  document.querySelector<HTMLElement>("#session-receipt")!;
+const copySessionBtn =
+  document.querySelector<HTMLButtonElement>("#copy-session")!;
+const verifySessionBtn =
+  document.querySelector<HTMLButtonElement>("#verify-session")!;
 const unsignedEl = document.querySelector<HTMLElement>("#unsigned")!;
+const raffleUnverifiedEl =
+  document.querySelector<HTMLElement>("#raffle-unverified")!;
 const copyToastEl = document.querySelector<HTMLElement>("#copy-toast")!;
 const verifyPanel = document.querySelector<HTMLElement>("#verify-panel")!;
 const verifyHashInput =
@@ -83,8 +112,10 @@ let rng: Rng | null = null;
 let currentTheme: Theme = resolveTheme(localStorage, systemTheme());
 let raffleSession: RaffleSession = createRaffleSession();
 let lastReceiptHash: string | null = null;
+let lastDrawSigned = false;
 let busy = false;
 let copyToastTimer: ReturnType<typeof setTimeout> | null = null;
+const modeViews = createModeViewStore();
 
 if (!isBrowserRngAvailable()) {
   fatalEl.textContent = toPublicError(
@@ -115,12 +146,24 @@ function updateGenerateLabel(): void {
 }
 
 function syncDrawButton(): void {
+  const raffleFinished = mode === "raffle" && raffleSession.finished;
+  generateBtn.classList.toggle("hidden", raffleFinished);
+  finishActionsEl.classList.toggle("hidden", !raffleFinished);
+  raffleHintEl.classList.toggle(
+    "hidden",
+    mode !== "raffle" || raffleSession.finished,
+  );
   if (!rng || busy) {
     generateBtn.disabled = true;
+    continueRaffleBtn.disabled = true;
+    newRaffleBtn.disabled = true;
     return;
   }
+  continueRaffleBtn.disabled = false;
+  newRaffleBtn.disabled = false;
   if (mode === "raffle") {
-    generateBtn.disabled = raffleSession.tickets.length === 0;
+    generateBtn.disabled =
+      raffleSession.tickets.length === 0 || raffleSession.finished;
     return;
   }
   generateBtn.disabled = false;
@@ -172,6 +215,42 @@ function restoreLastResult(): void {
   }
 }
 
+function currentModeView(): ModeView {
+  return {
+    result: resultEl.textContent ?? COPY.emptyResult,
+    signed: lastDrawSigned,
+    hash: lastReceiptHash,
+    visual: visualEl.innerHTML,
+    unsigned:
+      !unsignedEl.classList.contains("hidden") && unsignedEl.textContent !== "",
+  };
+}
+
+function saveModeView(target: Mode = mode): void {
+  modeViews.save(target, currentModeView());
+}
+
+function restoreModeView(next: Mode): void {
+  const view = modeViews.get(next);
+  resultEl.textContent = view.result;
+  lastGoodResult = view.result === COPY.emptyResult ? null : view.result;
+  visualEl.innerHTML = view.visual;
+  if (view.signed && view.hash) {
+    setReceiptUi({ signed: true, hash: view.hash });
+    return;
+  }
+  if (view.unsigned) {
+    setReceiptUi({ signed: false });
+    return;
+  }
+  hideReceiptExtras();
+}
+
+function setResultCheck(signed: boolean): void {
+  lastDrawSigned = signed;
+  resultCheckEl.classList.toggle("hidden", !signed);
+}
+
 function setReceiptUi(opts: { signed: boolean; hash?: string }): void {
   if (opts.signed && opts.hash) {
     checkCodeGroup.classList.remove("hidden");
@@ -179,6 +258,7 @@ function setReceiptUi(opts: { signed: boolean; hash?: string }): void {
     unsignedEl.classList.add("hidden");
     unsignedEl.textContent = "";
     lastReceiptHash = opts.hash;
+    setResultCheck(true);
     return;
   }
   checkCodeGroup.classList.add("hidden");
@@ -186,6 +266,22 @@ function setReceiptUi(opts: { signed: boolean; hash?: string }): void {
   unsignedEl.textContent = unsignedLabel();
   unsignedEl.classList.remove("hidden");
   lastReceiptHash = null;
+  setResultCheck(false);
+}
+
+function hideSessionUi(): void {
+  sessionCodeGroup.classList.add("hidden");
+  sessionReceiptEl.textContent = "";
+  raffleUnverifiedEl.classList.add("hidden");
+  raffleUnverifiedEl.textContent = "";
+  allDrawnEl.classList.add("hidden");
+}
+
+function closeHintButtons(): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".hint-btn")) {
+    button.dataset.pinned = "false";
+    setHintOpen(button, false);
+  }
 }
 
 function hideReceiptExtras(): void {
@@ -194,7 +290,10 @@ function hideReceiptExtras(): void {
   unsignedEl.textContent = "";
   unsignedEl.classList.add("hidden");
   lastReceiptHash = null;
+  setResultCheck(false);
+  hideSessionUi();
   hideCopyToast();
+  closeHintButtons();
 }
 
 function hideCopyToast(): void {
@@ -225,9 +324,36 @@ function renderRaffleWinners(): void {
   raffleWinnersList.innerHTML = "";
   for (const winner of raffleSession.winners) {
     const li = document.createElement("li");
-    li.textContent = winner.name;
+    li.textContent = winner.prize
+      ? `${winner.name} — ${winner.prize}`
+      : winner.name;
     raffleWinnersList.appendChild(li);
   }
+}
+
+function renderRaffleChrome(): void {
+  if (mode !== "raffle") {
+    raffleWinnersEl.classList.add("hidden");
+    hideSessionUi();
+    finishActionsEl.classList.add("hidden");
+    raffleHintEl.classList.add("hidden");
+    generateBtn.classList.remove("hidden");
+    return;
+  }
+  renderRaffleWinners();
+  allDrawnEl.classList.toggle("hidden", !raffleSession.finished);
+  if (raffleSession.sessionCheckCode) {
+    sessionCodeGroup.classList.remove("hidden");
+    sessionReceiptEl.textContent = raffleSession.sessionCheckCode;
+  } else {
+    sessionCodeGroup.classList.add("hidden");
+    sessionReceiptEl.textContent = "";
+  }
+  const showUnverified =
+    !raffleSession.verified && raffleSession.winners.length > 0;
+  raffleUnverifiedEl.textContent = showUnverified ? COPY.raffleUnverified : "";
+  raffleUnverifiedEl.classList.toggle("hidden", !showUnverified);
+  syncDrawButton();
 }
 
 function recordSuccess(drawMode: Mode, text: string, receiptHash?: string): void {
@@ -283,6 +409,13 @@ function parseList(raw: string): string[] {
     .filter(Boolean);
 }
 
+function syncRemainingPrizes(): void {
+  const prizeField =
+    controlsEl.querySelector<HTMLTextAreaElement>("#raffle-prizes");
+  if (!prizeField) return;
+  raffleSession = setRemainingPrizes(raffleSession, prizeField.value);
+}
+
 function collectInputs(): Record<string, unknown> {
   if (mode === "number") {
     return {
@@ -303,7 +436,11 @@ function collectInputs(): Record<string, unknown> {
     };
   }
   if (mode === "raffle") {
-    return { tickets: [...raffleSession.tickets] };
+    syncRemainingPrizes();
+    return {
+      tickets: [...raffleSession.tickets],
+      prizes: [...raffleSession.prizes],
+    };
   }
   return {};
 }
@@ -328,6 +465,8 @@ type DrawSnapshot = {
   mode: Mode;
   inputs: Record<string, unknown>;
   tickets: string[];
+  verified: boolean;
+  sessionCheckCode: string | null;
 };
 
 function applyRaffleWinner(
@@ -336,7 +475,7 @@ function applyRaffleWinner(
   receiptHash?: string,
 ): void {
   if (snapshot.mode !== "raffle") return;
-  const pick = result as { index: number; item: string };
+  const pick = result as { index: number; item: string; prize?: string };
   const rec = reconcileRaffleWinner(
     snapshot.tickets,
     raffleSession.tickets,
@@ -347,26 +486,27 @@ function applyRaffleWinner(
     return;
   }
   let next: RaffleSession = {
-    sessionId: raffleSession.sessionId,
-    winners: raffleSession.winners,
+    ...raffleSession,
     tickets: rec.session.tickets,
+    finished: rec.session.finished,
   };
+  const taken = takePrize(next);
+  next = taken.session;
+  const prize = pick.prize ?? taken.prize;
   next = recordRaffleWinner(next, {
     name: pick.item,
+    ...(prize ? { prize } : {}),
     ...(receiptHash ? { receiptHash } : {}),
   });
-  if (next.tickets.length === 0) {
-    next = createRaffleSession();
-  }
   raffleSession = next;
-  renderRaffleWinners();
   if (mode === "raffle") renderControls();
+  renderRaffleChrome();
 }
 
 function finishDraw(
   snapshot: DrawSnapshot,
   result: unknown,
-  opts: { signed: boolean; hash?: string },
+  opts: { signed: boolean; hash?: string; sessionCheckCode?: string },
 ): void {
   animateResult(snapshot.mode, result);
   const historyText = formatDrawResult(snapshot.mode, result);
@@ -378,9 +518,11 @@ function finishDraw(
     recordSuccess(snapshot.mode, historyText);
   }
   if (snapshot.mode === "raffle") {
-    resultEl.textContent = formatRaffleResult(
-      (result as { item: string }).item,
-    );
+    const pick = result as { item: string; prize?: string };
+    const prize =
+      pick.prize ??
+      (snapshot.inputs.prizes as string[] | undefined)?.[0];
+    resultEl.textContent = formatRaffleResult(pick.item, prize);
     lastGoodResult = resultEl.textContent;
   }
   applyRaffleWinner(
@@ -388,6 +530,18 @@ function finishDraw(
     result,
     opts.signed ? opts.hash : undefined,
   );
+  if (snapshot.mode === "raffle") {
+    if (opts.signed && opts.sessionCheckCode && raffleSession.verified) {
+      raffleSession = setSessionCheckCode(
+        raffleSession,
+        opts.sessionCheckCode,
+      );
+    } else if (!opts.signed) {
+      raffleSession = markUnverified(raffleSession);
+    }
+    renderRaffleChrome();
+  }
+  saveModeView(snapshot.mode);
   syncDrawButton();
 }
 
@@ -398,6 +552,8 @@ function wireRaffleControls(): void {
   const addBtn = controlsEl.querySelector<HTMLButtonElement>("#raffle-add-btn");
   const listEl = controlsEl.querySelector<HTMLUListElement>("#raffle-list");
   const emptyHint = controlsEl.querySelector<HTMLElement>("#raffle-empty-hint");
+  const prizeField =
+    controlsEl.querySelector<HTMLTextAreaElement>("#raffle-prizes");
 
   const renderTicketList = (): void => {
     if (!listEl) return;
@@ -417,7 +573,7 @@ function wireRaffleControls(): void {
         try {
           raffleSession = removeTicket(raffleSession, index);
           renderTicketList();
-          renderRaffleWinners();
+          renderRaffleChrome();
           showError(null);
         } catch (err) {
           showError(err instanceof Error ? err.message : String(err));
@@ -431,6 +587,7 @@ function wireRaffleControls(): void {
     }
     // Remaining tickets are the source of truth; keep the paste box in sync.
     if (paste) paste.value = raffleSession.tickets.join("\n");
+    if (prizeField) prizeField.value = raffleSession.prizes.join("\n");
     syncDrawButton();
   };
 
@@ -445,8 +602,13 @@ function wireRaffleControls(): void {
         paste?.value ?? "",
         newHistoryId,
       );
+      hideReceiptExtras();
+      resultEl.textContent = COPY.emptyResult;
+      lastGoodResult = null;
+      visualEl.innerHTML = "";
+      modeViews.clear("raffle");
       renderTicketList();
-      renderRaffleWinners();
+      renderRaffleChrome();
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
       restoreLastResult();
@@ -464,6 +626,7 @@ function wireRaffleControls(): void {
       );
       if (addInput) addInput.value = "";
       renderTicketList();
+      renderRaffleChrome();
     } catch (err) {
       showError(err instanceof Error ? err.message : String(err));
       restoreLastResult();
@@ -475,6 +638,14 @@ function wireRaffleControls(): void {
     if (e.key === "Enter") {
       e.preventDefault();
       addOne();
+    }
+  });
+  prizeField?.addEventListener("change", () => {
+    try {
+      showError(null);
+      syncRemainingPrizes();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : String(err));
     }
   });
 }
@@ -501,13 +672,12 @@ function renderControls(): void {
       <div class="field">
         <label for="list">${COPY.listItems}</label>
         <textarea id="list" placeholder="pizza&#10;tacos&#10;ramen"></textarea>
-        <p class="field-note">${COPY.privacyNote}</p>
       </div>`;
     syncDrawButton();
     return;
   }
   if (mode === "bool" || mode === "coin") {
-    controlsEl.innerHTML = `<p class="field"><span>${COPY.noOptions}</span></p>`;
+    controlsEl.replaceChildren();
     syncDrawButton();
     return;
   }
@@ -517,7 +687,10 @@ function renderControls(): void {
         <label for="raffle-paste">${COPY.pasteNames}</label>
         <textarea id="raffle-paste" class="raffle-lockable" placeholder="ann&#10;bob&#10;cam"></textarea>
         <button type="button" id="raffle-apply" class="text-btn raffle-apply raffle-lockable">${COPY.replaceNames}</button>
-        <p class="field-note">${COPY.privacyNote}</p>
+      </div>
+      <div class="field">
+        <label for="raffle-prizes">${COPY.prizes}</label>
+        <textarea id="raffle-prizes" class="raffle-lockable" placeholder="mug&#10;book"></textarea>
       </div>
       <div class="field">
         <label for="raffle-add">${COPY.addName}</label>
@@ -532,6 +705,7 @@ function renderControls(): void {
         <p id="raffle-empty-hint" class="field-hint ${raffleSession.tickets.length === 0 ? "" : "hidden"}">${COPY.addNameHint}</p>
       </div>`;
     wireRaffleControls();
+    renderRaffleChrome();
     return;
   }
   controlsEl.innerHTML = `
@@ -580,6 +754,7 @@ function animateBool(value: boolean): void {
 
 async function generate(): Promise<void> {
   if (!rng || busy) return;
+  if (mode === "raffle" && raffleSession.finished) return;
   showError(null);
 
   // Snapshot mode, inputs and raffle tickets at request start; the result is
@@ -597,15 +772,33 @@ async function generate(): Promise<void> {
     mode: snapshotMode,
     inputs,
     tickets: [...raffleSession.tickets],
+    verified: raffleSession.verified,
+    sessionCheckCode: raffleSession.sessionCheckCode,
   };
   const drawRng = rng;
+  const raffleVerified = snapshot.verified;
+  const previousSessionCheckCode =
+    snapshotMode === "raffle" &&
+    raffleVerified &&
+    snapshot.sessionCheckCode &&
+    raffleSession.winners.length > 0
+      ? snapshot.sessionCheckCode
+      : undefined;
 
   const focused = document.activeElement as HTMLElement | null;
   setBusy(true);
   let outcome: DrawOutcome;
   try {
     outcome = await executeDraw({
-      post: () => postDraw(fetch, snapshot.mode, snapshot.inputs),
+      post: () =>
+        postDraw(fetch, snapshot.mode, snapshot.inputs, {
+          ...(previousSessionCheckCode
+            ? { previousSessionCheckCode }
+            : {}),
+          ...(snapshotMode === "raffle" && !raffleVerified
+            ? { storeSession: false }
+            : {}),
+        }),
       fallback: () =>
         fallbackDraw(drawRng, snapshot.mode as DrawMode, snapshot.inputs),
       finish: (o) => {
@@ -613,6 +806,7 @@ async function generate(): Promise<void> {
           finishDraw(snapshot, o.draw.result, {
             signed: true,
             hash: o.draw.receiptHash,
+            sessionCheckCode: o.draw.sessionCheckCode,
           });
         } else if (o.kind === "unsigned") {
           finishDraw(snapshot, o.result, { signed: false });
@@ -629,8 +823,21 @@ async function generate(): Promise<void> {
   }
 }
 
+function restoreRaffleResultUi(): void {
+  const lastWinner = raffleSession.winners.at(-1);
+  if (!lastWinner) return;
+  resultEl.textContent = formatRaffleResult(lastWinner.name, lastWinner.prize);
+  lastGoodResult = resultEl.textContent;
+  if (lastWinner.receiptHash) {
+    setReceiptUi({ signed: true, hash: lastWinner.receiptHash });
+  } else {
+    setReceiptUi({ signed: false });
+  }
+}
+
 function setMode(next: Mode): void {
   if (busy) return;
+  saveModeView();
   mode = next;
   for (const btn of modeButtons) {
     const active = btn.dataset.mode === next;
@@ -640,6 +847,11 @@ function setMode(next: Mode): void {
   hideReceiptExtras();
   updateGenerateLabel();
   renderControls();
+  restoreModeView(mode);
+  if (mode === "raffle") {
+    restoreRaffleResultUi();
+  }
+  renderRaffleChrome();
 }
 
 function openVerifyPanel(hash?: string): void {
@@ -674,9 +886,12 @@ async function runVerify(): Promise<void> {
     const result = await verifyReceipt({ hash, fetchFn: fetch });
     if (result.ok) {
       const view = formatVerifySuccessView(result.body, hash);
-      verifyOutEl.textContent = [view.headline, view.result, view.date].join(
-        "\n",
-      );
+      verifyOutEl.textContent = [
+        view.headline,
+        view.result,
+        ...(view.order ?? []),
+        view.date,
+      ].join("\n");
       verifyOutEl.classList.add("verify-out--ok");
       showVerifyTechnical(view.technical);
       return;
@@ -690,6 +905,57 @@ async function runVerify(): Promise<void> {
     verifyOutEl.textContent = view.message;
     verifyOutEl.classList.add("verify-out--fail");
     showVerifyTechnical(view.technical);
+  }
+}
+
+function resetRaffleUi(): void {
+  raffleSession = startNewRaffle();
+  lastGoodResult = null;
+  resultEl.textContent = COPY.emptyResult;
+  visualEl.innerHTML = "";
+  hideReceiptExtras();
+  modeViews.save("raffle", emptyModeView());
+  renderControls();
+  renderRaffleChrome();
+}
+
+function setHintOpen(button: HTMLButtonElement, open: boolean): void {
+  const tipId = button.getAttribute("aria-describedby");
+  const tip = tipId ? document.getElementById(tipId) : null;
+  button.setAttribute("aria-expanded", String(open));
+  tip?.classList.toggle("hidden", !open);
+}
+
+function wireHintButtons(): void {
+  const buttons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".hint-btn"),
+  );
+  for (const button of buttons) {
+    const sync = (): void => {
+      const open =
+        button.dataset.pinned === "true" ||
+        document.activeElement === button ||
+        button.matches(":hover");
+      setHintOpen(button, open);
+    };
+    button.addEventListener("click", () => {
+      button.dataset.pinned =
+        button.dataset.pinned === "true" ? "false" : "true";
+      sync();
+    });
+    button.addEventListener("mouseenter", sync);
+    button.addEventListener("mouseleave", sync);
+    button.addEventListener("focus", sync);
+    button.addEventListener("blur", () => {
+      button.dataset.pinned = "false";
+      sync();
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        button.dataset.pinned = "false";
+        setHintOpen(button, false);
+      }
+    });
   }
 }
 
@@ -727,8 +993,28 @@ generateBtn.addEventListener("click", () => {
   void generate();
 });
 
+continueRaffleBtn.addEventListener("click", () => {
+  if (busy) return;
+  raffleSession = continueRaffle(raffleSession);
+  renderControls();
+  renderRaffleChrome();
+});
+
+newRaffleBtn.addEventListener("click", () => {
+  if (busy) return;
+  resetRaffleUi();
+});
+
 copyHashBtn.addEventListener("click", () => {
   const hash = receiptEl.textContent?.trim();
+  if (!hash) return;
+  void navigator.clipboard.writeText(hash).then(() => {
+    showCopyToast();
+  });
+});
+
+copySessionBtn.addEventListener("click", () => {
+  const hash = sessionReceiptEl.textContent?.trim();
   if (!hash) return;
   void navigator.clipboard.writeText(hash).then(() => {
     showCopyToast();
@@ -739,14 +1025,19 @@ verifyOpenBtn.addEventListener("click", () => {
   openVerifyPanel();
 });
 
+verifySessionBtn.addEventListener("click", () => {
+  openVerifyPanel(sessionReceiptEl.textContent?.trim());
+});
+
 verifyRunBtn.addEventListener("click", () => {
   void runVerify();
 });
 
 renderControls();
 renderHistory();
-renderRaffleWinners();
+renderRaffleChrome();
 hideReceiptExtras();
+wireHintButtons();
 
 const verifyParam = new URLSearchParams(location.search).get("verify");
 if (verifyParam) {

@@ -4,6 +4,9 @@ const PUBLIC = new Set([
   "Add at least one name.",
   "Paste at least one name to replace the list.",
   "The names changed while the winner was being drawn, so the winner was not removed.",
+  "Each prize must be 200 characters or fewer.",
+  "You can add up to 200 prizes.",
+  "This raffle could not be continued. Start a new raffle and try again.",
   "Each list item must be 200 characters or fewer.",
   "You can add up to 200 list items.",
   "Add at least one list item.",
@@ -25,6 +28,11 @@ const MAP: Record<string, string> = {
   "tickets must contain 1 to 200 entries": "You can add up to 200 names.",
   "items cannot exceed 200 entries": "You can add up to 200 list items.",
   "tickets cannot exceed 200 entries": "You can add up to 200 names.",
+  "prizes cannot exceed 200 entries": "You can add up to 200 prizes.",
+  "raffle session cannot be continued":
+    "This raffle could not be continued. Start a new raffle and try again.",
+  "previous session check code is invalid":
+    "This raffle could not be continued. Start a new raffle and try again.",
   "each entry must be at most 200 characters":
     "Each list item must be 200 characters or fewer.",
   "min must be <= max":
